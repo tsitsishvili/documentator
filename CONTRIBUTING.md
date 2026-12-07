@@ -76,7 +76,7 @@ sequence, then `ExtractAttributes` runs last so attributes override everything.
    `Resource::collection(...)` return statement, or Eloquent model return type.
 6. `ExtractInlineResponses` — literal JSON responses, service-returned arrays,
    Laravel response helpers, views and redirects from the controller body.
-7. `ExtractErrorResponses` — conventional 401/403/404/422 responses inferred from shape.
+7. `ExtractErrorResponses` — conventional 401/403/404/422/429 responses inferred from shape.
 8. Custom strategies from `extensions.strategies`.
 9. `ExtractAttributes` — explicit PHP attributes, applied unconditionally.
 

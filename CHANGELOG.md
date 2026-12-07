@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-07
+
+### Added
+
+- **429 from rate limiting.** Routes that run Laravel's `throttle` middleware
+  (by alias, class, `ThrottleRequestsWithRedis`, or the `api` group that
+  `->throttleApi()` configures) now document a `429 Too Many Requests`
+  response with its `Retry-After`, `X-RateLimit-Limit`, and
+  `X-RateLimit-Remaining` headers.
+
+### Fixed
+
+- **Middleware inside middleware groups.** Authentication, authorization and
+  rate-limit middleware applied through a named group (`api`, or your own
+  `Route::middlewareGroup()`) is now seen, including nested groups, so those
+  routes get their security requirement and 401/403/429 responses.
+  `routes.exclude_middleware` matches group members as well as group names.
+  Middleware a route removes with `withoutMiddleware()` no longer counts.
+  `documentator:export` and `documentator:check` see the same groups as `/docs`
+  even when nothing else in the console run has resolved the HTTP kernel.
+  **Generated specs change for affected routes** — re-run
+  `documentator:export` before `documentator:check --against`.
+
 ## [2.4.0] - 2026-11-27
 
 ### Fixed
@@ -543,7 +566,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (with a Scalar driver), Postman export, and the `documentator:generate`,
   `documentator:export` and `documentator:postman` commands.
 
-[Unreleased]: https://github.com/tsitsishvili/documentator/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/tsitsishvili/documentator/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/tsitsishvili/documentator/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/tsitsishvili/documentator/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/tsitsishvili/documentator/compare/v2.2.1...v2.3.0
 [2.2.1]: https://github.com/tsitsishvili/documentator/compare/v2.2.0...v2.2.1

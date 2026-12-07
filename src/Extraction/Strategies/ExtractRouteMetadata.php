@@ -15,6 +15,7 @@ use Tsitsishvili\Documentator\Data\EndpointData;
 use Tsitsishvili\Documentator\Data\ParameterData;
 use Tsitsishvili\Documentator\Extraction\ExtractionStrategy;
 use Tsitsishvili\Documentator\Extraction\Support\RouteActionReflection;
+use Tsitsishvili\Documentator\Extraction\Support\RouteMiddleware;
 
 /**
  * Seeds the endpoint from the route itself: verbs, URI, name, controller, path
@@ -22,6 +23,8 @@ use Tsitsishvili\Documentator\Extraction\Support\RouteActionReflection;
  */
 final class ExtractRouteMetadata implements ExtractionStrategy
 {
+    public function __construct(private readonly RouteMiddleware $middleware) {}
+
     public function __invoke(EndpointData $endpoint, Route $route, ?ReflectionMethod $method): EndpointData
     {
         $endpoint->httpMethods = $route->methods();
@@ -248,11 +251,7 @@ final class ExtractRouteMetadata implements ExtractionStrategy
 
     private function authScheme(Route $route): ?string
     {
-        foreach ($route->gatherMiddleware() as $middleware) {
-            if (! is_string($middleware)) {
-                continue;
-            }
-
+        foreach ($this->middleware->for($route) as $middleware) {
             $scheme = $this->authSchemeForMiddleware($middleware);
 
             if ($scheme !== null) {
@@ -319,8 +318,8 @@ final class ExtractRouteMetadata implements ExtractionStrategy
     {
         $scopes = [];
 
-        foreach ($route->gatherMiddleware() as $middleware) {
-            if (! is_string($middleware) || ! Str::startsWith($middleware, ['abilities:', 'ability:', 'scopes:', 'scope:'])) {
+        foreach ($this->middleware->for($route) as $middleware) {
+            if (! Str::startsWith($middleware, ['abilities:', 'ability:', 'scopes:', 'scope:'])) {
                 continue;
             }
 

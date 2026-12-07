@@ -7,6 +7,7 @@ namespace Tsitsishvili\Documentator\Extraction\Strategies;
 use Illuminate\Auth\Middleware\Authorize as AuthorizeMiddleware;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Str;
 use PhpParser\Node;
@@ -17,10 +18,12 @@ use ReflectionNamedType;
 use Throwable;
 use Tsitsishvili\Documentator\Attributes\Authenticated;
 use Tsitsishvili\Documentator\Data\EndpointData;
+use Tsitsishvili\Documentator\Data\ParameterData;
 use Tsitsishvili\Documentator\Data\ResponseData;
 use Tsitsishvili\Documentator\Extraction\ExtractionStrategy;
 use Tsitsishvili\Documentator\Extraction\Support\InlineValidationRulesExtractor;
 use Tsitsishvili\Documentator\Extraction\Support\RouteActionReflection;
+use Tsitsishvili\Documentator\Extraction\Support\RouteMiddleware;
 use Tsitsishvili\Documentator\Extraction\Support\SourceAnalyzer;
 
 /**
@@ -33,6 +36,7 @@ use Tsitsishvili\Documentator\Extraction\Support\SourceAnalyzer;
  *        or authorization middleware guards the route
  *   404  the route binds a model (implicit route-model binding)
  *   422  a type-hinted FormRequest or inline validation validates input
+ *   429  throttle middleware rate-limits the route, with its limit headers
  *
  * Each is keyed by status and added with `??=`, so it never clobbers a richer
  * response from another strategy and a later #[Response] always wins. Disable
@@ -43,6 +47,7 @@ final class ExtractErrorResponses implements ExtractionStrategy
     public function __construct(
         private readonly InlineValidationRulesExtractor $inlineValidation,
         private readonly SourceAnalyzer $source,
+        private readonly RouteMiddleware $middleware,
     ) {}
 
     public function __invoke(EndpointData $endpoint, Route $route, ?ReflectionMethod $method): EndpointData
@@ -59,6 +64,10 @@ final class ExtractErrorResponses implements ExtractionStrategy
 
         if ($this->authorizesViaMiddleware($route)) {
             $endpoint->responses[403] ??= $this->messageResponse(403, 'Forbidden');
+        }
+
+        if ($this->middleware->uses($route, ThrottleRequests::class)) {
+            $endpoint->responses[429] ??= $this->rateLimitedResponse();
         }
 
         if ($action === null) {
@@ -108,8 +117,8 @@ final class ExtractErrorResponses implements ExtractionStrategy
      */
     private function authorizesViaMiddleware(Route $route): bool
     {
-        foreach ($route->gatherMiddleware() as $middleware) {
-            if (is_string($middleware) && Str::startsWith($middleware, [
+        foreach ($this->middleware->for($route) as $middleware) {
+            if (Str::startsWith($middleware, [
                 'can:', AuthorizeMiddleware::class.':', 'abilities:', 'ability:', 'scopes:', 'scope:',
             ])) {
                 return true;
@@ -402,6 +411,25 @@ final class ExtractErrorResponses implements ExtractionStrategy
                 ],
             ],
         ];
+    }
+
+    /**
+     * The response ThrottleRequests sends once the limit is hit, with the
+     * headers it always sets on it.
+     */
+    private function rateLimitedResponse(): ResponseData
+    {
+        $response = $this->messageResponse(429, 'Too many requests');
+
+        foreach ([
+            'Retry-After' => 'Seconds to wait before retrying.',
+            'X-RateLimit-Limit' => 'Requests allowed in the current window.',
+            'X-RateLimit-Remaining' => 'Requests left in the current window.',
+        ] as $name => $description) {
+            $response->headers[$name] = new ParameterData(name: $name, type: 'integer', description: $description);
+        }
+
+        return $response;
     }
 
     private function messageResponse(int $status, string $description): ResponseData

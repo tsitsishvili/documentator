@@ -7,6 +7,7 @@ namespace Tsitsishvili\Documentator\Extraction;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Str;
+use Tsitsishvili\Documentator\Extraction\Support\RouteMiddleware;
 
 /**
  * Pulls the host application's registered routes and filters them down to the
@@ -21,6 +22,7 @@ final class RouteCollector
      */
     public function __construct(
         private readonly Router $router,
+        private readonly RouteMiddleware $middleware,
         private readonly array $match,
         private readonly array $exclude,
         private readonly array $excludeMiddleware = [],
@@ -57,27 +59,18 @@ final class RouteCollector
             }
         }
 
-        foreach ($this->excludeMiddleware as $pattern) {
-            if ($this->usesMiddleware($route, $pattern)) {
-                return false;
+        if ($this->excludeMiddleware === []) {
+            return true;
+        }
+
+        foreach ($this->middleware->for($route) as $middleware) {
+            foreach ($this->excludeMiddleware as $pattern) {
+                if (Str::is($pattern, $middleware) || Str::is($pattern, Str::before($middleware, ':'))) {
+                    return false;
+                }
             }
         }
 
         return true;
-    }
-
-    private function usesMiddleware(Route $route, string $pattern): bool
-    {
-        foreach ($route->gatherMiddleware() as $middleware) {
-            if (! is_string($middleware)) {
-                continue;
-            }
-
-            if (Str::is($pattern, $middleware) || Str::is($pattern, Str::before($middleware, ':'))) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
