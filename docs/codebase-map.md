@@ -39,6 +39,7 @@ Runtime flow:
 | Step                        | Files                                        | Notes                                                                                                                 |
 |-----------------------------|----------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
 | Collect Laravel routes      | `src/Extraction/RouteCollector.php`          | Filters registered routes by `documentator.routes.match`, `exclude`, and `exclude_middleware`.                        |
+| Read route middleware       | `src/Extraction/Support/RouteMiddleware.php` | Expands named middleware groups and drops `withoutMiddleware()` entries; used for auth, 403/429 and exclusion checks.  |
 | Create endpoint accumulator | `src/Data/EndpointData.php`                  | Mutable object that all strategies enrich. It also creates default operation IDs.                                     |
 | Run strategies              | `src/Extraction/ExtractorPipeline.php`       | Reflects the route action, invokes each strategy in order, and records per-facet provenance for `documentator:explain`. |
 | Convert to OpenAPI          | `src/OpenApi/OpenApiGenerator.php`           | Builds `info`, `servers`, `tags`, `paths`, parameters, request bodies, responses, security, examples, and components. |
@@ -185,7 +186,7 @@ Commands are registered in `src/DocumentatorServiceProvider.php`.
 | `spatie/laravel-query-builder` support           | `src/Extraction/Strategies/ExtractSpatieQueryBuilder.php`                                                                  |
 | Response inference from resources/models         | `src/Extraction/Strategies/ExtractResponses.php`, `src/OpenApi/ResourceSchemaExtractor.php`                                |
 | Inline `response()->json()` inference            | `src/Extraction/Strategies/ExtractInlineResponses.php`                                                                     |
-| Inferred 401/403/404/422 responses               | `src/Extraction/Strategies/ExtractErrorResponses.php`                                                                      |
+| Inferred 401/403/404/422/429 responses           | `src/Extraction/Strategies/ExtractErrorResponses.php`                                                                      |
 | PHP attributes and explicit overrides            | `src/Attributes/*`, `src/Extraction/Strategies/ExtractAttributes.php`                                                      |
 | OpenAPI parameter/request/response rendering     | `src/OpenApi/OpenApiGenerator.php`                                                                                         |
 | Reusable component schemas                       | `src/OpenApi/OpenApiGenerator.php`, `src/OpenApi/ResourceSchemaExtractor.php`, `src/OpenApi/DataObjectSchema.php`          |

@@ -197,8 +197,8 @@ return [
     | Adds the conventional error responses an endpoint can return based on its
     | shape, so you don't have to declare each one: 422 when a FormRequest
     | validates the body, 401 when the endpoint requires authentication, 403
-    | when a FormRequest overrides authorize(), and 404 when the route binds a
-    | model. Explicit #[Response] attributes always override these. Set false to
+    | when a FormRequest overrides authorize(), 404 when the route binds a
+    | model, and 429 when throttle middleware rate-limits the route. Explicit #[Response] attributes always override these. Set false to
     | document only the responses you declare.
     |
     */
