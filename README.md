@@ -55,7 +55,7 @@ pipeline enriches the endpoint:
 
 | Source | Produces |
 | --- | --- |
-| Route definition | verbs, URI, **typed path params** (numeric constraint / bound-model key → `integer`), name, auth guess from `auth` middleware |
+| Route definition | verbs, URI, **typed path params** (numeric constraint / bound-model key → `integer`), name, auth guess from `auth` middleware (including middleware inside named middleware groups, minus `withoutMiddleware()`) |
 | Controller/closure PHPDoc | **summary** (first line) and **description** (the rest), so written docblocks become docs |
 | FormRequest `rules()` | parameters with types, required, **enums** (`in:`, `Rule::enum`, `Rule::in`), **formats** (email/uuid/date), bounds (`min`/`max`), `regex`→`pattern`, `digits`→integer, `confirmed`→a `_confirmation` field, nullability, **nested** rules (`items.*.id`), **file uploads** → multipart. On GET/HEAD routes these become **query parameters** instead of a body |
 | Inline validation / request access | the same rule parsing for literal `$request->validate([...])`, `request()->validate([...])`, `Validator::make(..., [...])` arrays, plus request accessors like `$request->integer('page')`, `$request->boolean('active')`, `$request->query('q')`, and `request('q')`. Validation rules understand escaped dots, `exists`, inline `Rule::exists`, and `Rule::when`. Local PHPDoc tags can refine inline params: `@var`, `@example`, `@default`, `@query`, `@body`, `@ignoreParam` |
@@ -63,7 +63,7 @@ pipeline enriches the endpoint:
 | spatie/laravel-query-builder | query params from literal `allowedFilters`, `allowedSorts`, `defaultSort`, `allowedIncludes` and `allowedFields` calls, including simple helper methods, ignored filter values, and custom `*QueryBuilder` subclasses (optional, auto-detected from source; no runtime dependency) |
 | Laravel Actions | `rules()` on action classes and `handle()` return types for routes pointing at `asController()` (optional, auto-detected; no runtime dependency on the package) |
 | Route action return type / return statement | success schemas from all readable return branches: Resource `toArray()` fields (including required vs conditional fields and `array_merge(parent::toArray(), …)`), Laravel 13 `JsonApiResource`, collections/paginators, literal JSON payloads, common response helpers, array-returning services, Data objects, or Eloquent models (as serialized: `$hidden`, `$visible` and `$appends`, or Laravel 13's `#[Hidden]`/`#[Visible]`/`#[Appends]`). Untyped actions are read from the return statement: `new XResource(…)`, `XResource::make(…)`, and `$model->toResource()` / `->toResourceCollection()` resolved through `#[UseResource]`, `#[UseResourceCollection]` or Laravel's resource naming convention. Distinct shapes sharing a status become `oneOf`. Status follows the verb: POST → **201**, DELETE → **204** |
-| Control flow | possible errors from literal `abort*` calls, controller/Gate authorization, authorization middleware (`can:`, `->can()`, Laravel 13 `#[Authorize]`, Sanctum abilities, Passport scopes), validation, model binding, and recognized Laravel/Symfony HTTP exceptions |
+| Control flow | possible errors from literal `abort*` calls, controller/Gate authorization, authorization middleware (`can:`, `->can()`, Laravel 13 `#[Authorize]`, Sanctum abilities, Passport scopes), rate limiting (`throttle` → 429 with `Retry-After` / `X-RateLimit-*` headers), validation, model binding, and recognized Laravel/Symfony HTTP exceptions |
 | Generated examples | a representative `example` for every body/parameter — format- and name-aware (`email`→`user@example.com`, `*_url`, `*_name`, dates, enums, …) so the playground starts filled |
 | Explicit event contracts | operation callbacks, provider-initiated webhooks, and OpenAPI 3.2 streaming item schemas through PHP attributes |
 | PHP attributes | overrides for everything above (runs last) |
@@ -451,7 +451,7 @@ Key options in `config/documentator.php`:
 - `security` — auth schemes.
 - `auth_middleware` — middleware aliases/patterns that imply auth schemes.
 - `authenticate` — require a scheme API-wide (`true` = the `default` scheme, or a scheme name); `false` = per-endpoint.
-- `error_responses` — infer conventional 401/403/404/422 responses from the endpoint shape (default `true`).
+- `error_responses` — infer conventional 401/403/404/422/429 responses from the endpoint shape (default `true`).
 - `infer_status_codes` — pick the success status from the verb (POST → 201, DELETE → 204) instead of always 200 (default `true`).
 - `generate_examples` — seed an example for every body/parameter that lacks one (default `true`).
 - `examples.path` / `examples.redact` — recorded feature-test example storage and recursive secret-key redaction.

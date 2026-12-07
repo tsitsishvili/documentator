@@ -25,6 +25,7 @@ use Tsitsishvili\Documentator\Extraction\Strategies\ExtractLaravelActions;
 use Tsitsishvili\Documentator\Extraction\Strategies\ExtractResponses;
 use Tsitsishvili\Documentator\Extraction\Strategies\ExtractRouteMetadata;
 use Tsitsishvili\Documentator\Extraction\Strategies\ExtractSpatieQueryBuilder;
+use Tsitsishvili\Documentator\Extraction\Support\RouteMiddleware;
 use Tsitsishvili\Documentator\Http\Controllers\AssetController;
 use Tsitsishvili\Documentator\Http\Controllers\DocsController;
 use Tsitsishvili\Documentator\Http\Controllers\OpenApiController;
@@ -45,6 +46,7 @@ final class DocumentatorServiceProvider extends ServiceProvider
         $this->app->singleton(RouteCollector::class, function ($app) {
             return new RouteCollector(
                 $app['router'],
+                $app->make(RouteMiddleware::class),
                 (array) config('documentator.routes.match', ['api/*']),
                 (array) config('documentator.routes.exclude', []),
                 (array) config('documentator.routes.exclude_middleware', []),
