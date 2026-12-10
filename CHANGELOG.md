@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-10
+
+### Added
+
+- **PHP 8.6 support.** The test matrix now runs on PHP 8.3–8.6 with Laravel 13.
+
+### Removed
+
+- **Laravel 12 and PHP 8.2 support.** Documentator 3.0 requires PHP 8.3+ and
+  Laravel 13. Laravel 12 does not run on PHP 8.6, so 3.0 keeps only pairings
+  that work on every supported PHP version. Generated documents, configuration,
+  attributes and commands are unchanged. Applications on Laravel 12 or PHP 8.2
+  stay on Documentator 2.x; see the
+  [2.x → 3.0 upgrade guide](UPGRADING.md#upgrading-from-2x-to-30).
+
 ## [2.5.0] - 2026-12-07
 
 ### Added
@@ -566,7 +581,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (with a Scalar driver), Postman export, and the `documentator:generate`,
   `documentator:export` and `documentator:postman` commands.
 
-[Unreleased]: https://github.com/tsitsishvili/documentator/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/tsitsishvili/documentator/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/tsitsishvili/documentator/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/tsitsishvili/documentator/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/tsitsishvili/documentator/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/tsitsishvili/documentator/compare/v2.2.1...v2.3.0

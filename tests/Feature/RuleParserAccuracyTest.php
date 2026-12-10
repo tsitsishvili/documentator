@@ -25,8 +25,7 @@ class RuleAccuracyRequest extends FormRequest
             'tos' => 'accepted',
             'kind' => [Rule::in(['a,b', 'c'])],
             'address' => 'ipv6',
-            // Fluent numeric rules are not in the oldest supported Laravel 12.
-            ...(method_exists(Rule::class, 'numeric') ? ['amount' => [Rule::numeric()->min(1)]] : []),
+            'amount' => [Rule::numeric()->min(1)],
         ];
     }
 }

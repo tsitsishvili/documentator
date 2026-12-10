@@ -142,4 +142,4 @@ it('honours Laravel 13 #[Hidden] and #[Appends] model attributes', function () {
 
     expect($props)->not->toHaveKey('api_token')
         ->and($props['is_active']['type'])->toBe('boolean');
-})->skip(! class_exists(Hidden::class), 'Model visibility attributes require Laravel 13.');
+});

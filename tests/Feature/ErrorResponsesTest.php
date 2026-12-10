@@ -149,7 +149,7 @@ it('infers a 403 from a controller #[Authorize] attribute', function () {
     Route::get('api/authorized/{errorThing}', [ErrorThingController::class, 'authorized']);
 
     expect(errorResponses('/api/authorized/{errorThing}', 'get'))->toHaveKey('403');
-})->skip(! class_exists(Authorize::class), 'Controller #[Authorize] requires Laravel 13.');
+});
 
 it('infers a 404 when the route binds a model', function () {
     Route::get('api/error-things/{errorThing}', [ErrorThingController::class, 'show']);

@@ -133,6 +133,7 @@ it('ships AI agent guidance files with the package', function () {
 
     expect((string) file_get_contents($root.'/UPGRADING.md'))
         ->toContain('## Upgrading from 1.x to 2.0')
+        ->toContain('## Upgrading from 2.x to 3.0')
         ->toContain('OpenAPI 3.2')
         ->toContain('documentator:check --against=openapi-v1.json')
         ->toContain("Route::match(['QUERY']");

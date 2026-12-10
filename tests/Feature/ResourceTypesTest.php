@@ -209,8 +209,6 @@ function widgetSchemaProps(string $uri): array
     return $schema['properties']['data']['properties'];
 }
 
-$toResourceMissing = ! method_exists(Model::class, 'toResource');
-
 it('documents untyped new and make() resource returns', function () {
     Route::get('api/gadgets/{gadget}/newed', [UntypedResourceController::class, 'newed']);
     Route::get('api/gadgets/{gadget}/made', [UntypedResourceController::class, 'made']);
@@ -229,13 +227,13 @@ it('resolves toResource() from #[UseResource], an explicit class, and a static m
         ->and(widgetSchemaProps('/api/gadgets/{gadget}/typed')['label']['type'])->toBe('string')
         ->and(widgetSchemaProps('/api/gadgets/{gadget}/explicit')['price']['type'])->toBe('number')
         ->and(widgetSchemaProps('/api/gadgets/{id}/found')['label']['type'])->toBe('string');
-})->skip($toResourceMissing, 'toResource() requires a newer Laravel release.');
+});
 
 it('falls back to the model guessed resource name for toResource()', function () {
     Route::get('api/doohickeys/{doohickey}', [UntypedResourceController::class, 'guessed']);
 
     expect(widgetSchemaProps('/api/doohickeys/{doohickey}')['serial']['type'])->toBe('string');
-})->skip($toResourceMissing, 'toResource() requires a newer Laravel release.');
+});
 
 it('documents toResourceCollection() and paginates only paginated chains', function () {
     Route::get('api/gadgets', [UntypedResourceController::class, 'index']);
@@ -250,7 +248,7 @@ it('documents toResourceCollection() and paginates only paginated chains', funct
         ->and($params)->toContain('page')
         ->and($plain['properties']['data']['items']['properties']['serial']['type'])->toBe('string')
         ->and($plain['properties'])->not->toHaveKey('meta');
-})->skip($toResourceMissing, 'toResourceCollection() requires a newer Laravel release.');
+});
 
 it('leaves an unresolvable or relationship-changed receiver as a generic response', function () {
     Route::get('api/me', [UntypedResourceController::class, 'unknown']);

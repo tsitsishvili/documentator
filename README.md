@@ -22,7 +22,7 @@ descriptions, and try requests live.
   for downstream tools that have not adopted 3.2 yet. Unsupported `QUERY` or
   streaming constructs produce an actionable report instead of being rewritten.
 
-Requires PHP 8.2+ and Laravel 12 or 13.
+Requires PHP 8.3+ and Laravel 13. For Laravel 12 or PHP 8.2, use Documentator 2.x.
 
 ![Documentator built-in API explorer showing endpoint navigation, inferred parameters, response schemas, and a request playground](docs/images/documentator-ui.jpg)
 
@@ -39,6 +39,9 @@ php artisan vendor:publish --tag=documentator-config
 ```
 
 ### Upgrading
+
+Upgrading from 2.x requires Laravel 13 and PHP 8.3+; nothing else changes. See
+the [2.x → 3.0 upgrade guide](UPGRADING.md#upgrading-from-2x-to-30).
 
 Upgrading from 1.x requires OpenAPI 3.2 support across the downstream toolchain.
 Follow the [1.x → 2.0 upgrade guide](UPGRADING.md#upgrading-from-1x-to-20) before
