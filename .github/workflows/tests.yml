@@ -41,12 +41,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {framework: 'Laravel 13', testbench: '^11.0', php: '8.3', dependencies: prefer-lowest}
-          - {framework: 'Laravel 13', testbench: '^11.0', php: '8.3', dependencies: prefer-stable}
-          - {framework: 'Laravel 13', testbench: '^11.0', php: '8.4', dependencies: prefer-stable}
-          - {framework: 'Laravel 13', testbench: '^11.0', php: '8.5', dependencies: prefer-stable}
-          - {framework: 'Laravel 13', testbench: '^11.0', php: '8.6', dependencies: prefer-stable}
-    name: ${{ matrix.framework }} / PHP ${{ matrix.php }} / ${{ matrix.dependencies }}
+          - {php: '8.3', dependencies: prefer-lowest}
+          - {php: '8.3', dependencies: prefer-stable}
+          - {php: '8.4', dependencies: prefer-stable}
+          - {php: '8.5', dependencies: prefer-stable}
+          - {php: '8.6', dependencies: prefer-stable}
+    name: PHP ${{ matrix.php }} / ${{ matrix.dependencies }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -57,9 +57,7 @@ jobs:
           coverage: none
 
       - name: Install dependencies
-        run: |
-          composer require --dev "orchestra/testbench:${{ matrix.testbench }}" --no-update --no-interaction
-          composer update --${{ matrix.dependencies }} --prefer-dist --no-interaction --no-progress
+        run: composer update --${{ matrix.dependencies }} --prefer-dist --no-interaction --no-progress
 
       - name: Run tests
         run: vendor/bin/pest
