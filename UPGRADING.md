@@ -115,3 +115,50 @@ composer require "tsitsishvili/documentator:^1.8" --with-all-dependencies
 - [ ] Endpoint/schema drift was reviewed separately from the version marker.
 - [ ] OpenAPI, Postman, client, and cached artifacts were regenerated.
 - [ ] Published AI guidance was refreshed or intentionally retained.
+
+## Upgrading from 2.x to 3.0
+
+Documentator 3.0 drops Laravel 12 and PHP 8.2. It requires **PHP 8.3+** and
+**Laravel 13**, and adds PHP 8.6 to the tested versions.
+
+Nothing else changes. Routes, PHP namespaces, configuration keys, Documentator
+attributes, Artisan commands, and the generated OpenAPI 3.2 document are the
+same as in 2.5. An application already on Laravel 13 only needs the new
+Composer constraint.
+
+### Before upgrading
+
+Move the application to Laravel 13 and PHP 8.3 or newer first. Composer will not
+install Documentator 3.0 on Laravel 12 or PHP 8.2, so remain on 2.x until then.
+PHP 8.6 itself requires Laravel 13: Laravel 12 fails there on its own session
+handlers.
+
+### Upgrade the package
+
+```bash
+composer require "tsitsishvili/documentator:^3.0" --with-all-dependencies
+```
+
+### Verify
+
+Run the documentation audit, then compare against the committed contract. No
+drift is expected from this upgrade:
+
+```bash
+php artisan documentator:check
+php artisan documentator:check --against=openapi.json
+```
+
+Use the actual committed contract path when it differs from `openapi.json`.
+
+### Roll back if necessary
+
+```bash
+composer require "tsitsishvili/documentator:^2.5" --with-all-dependencies
+```
+
+### Upgrade checklist
+
+- [ ] The application runs Laravel 13 on PHP 8.3 or newer.
+- [ ] The Composer constraint is `^3.0`.
+- [ ] `documentator:check` passes on 3.0 with no drift against the 2.x contract.

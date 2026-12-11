@@ -8,7 +8,7 @@ should get you productive quickly.
 
 A **Laravel package**, not an application. There is no host app in the repo — it
 is exercised through tests using [Orchestra Testbench](https://github.com/orchestral/testbench),
-which boots a minimal Laravel instance. Targets **PHP 8.2+** and **Laravel 12/13**.
+which boots a minimal Laravel instance. Targets **PHP 8.3+** and **Laravel 13**.
 
 ## Getting started
 

@@ -200,7 +200,7 @@ final class ResourceSchemaExtractor
 
     public function isJsonApiResource(string $resourceClass): bool
     {
-        return class_exists(JsonApiResource::class) && is_subclass_of($resourceClass, JsonApiResource::class);
+        return is_subclass_of($resourceClass, JsonApiResource::class);
     }
 
     /**
