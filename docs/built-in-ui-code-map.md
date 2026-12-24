@@ -149,7 +149,7 @@ Important state transitions:
 |-----------------------------------------------|---------------------------------|
 | OpenAPI JSON becomes endpoint entries         | `buildOperations`               |
 | OpenAPI JSON becomes webhook entries          | `buildOperations`, `entries`    |
-| URL hash selects endpoint or Overview         | `applyHash`                     |
+| URL hash selects endpoint/webhook or Overview | `applyHash`                     |
 | Sidebar click selects endpoint                | `select`                        |
 | Overview replaces the endpoint view           | `showOverview`                  |
 | Search/method/section changes rebuild sidebar | `renderNav`                     |

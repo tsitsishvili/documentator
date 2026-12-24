@@ -22,8 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reachable at `#overview` and from the top of the sidebar.
 - **Webhooks in the explorer.** The document's webhooks are listed under
   "Webhook events" in the sidebar and on the Overview page, each with its own
-  page and deep link showing the payload, the expected response and a copyable
-  example payload.
+  page and deep link showing the payload and the expected response. When the
+  event has a payload, a copyable example of it is shown too; a webhook with no
+  request body shows "No payload".
 - **Callbacks in the explorer.** An operation's page lists the requests it
   triggers in a "Callbacks" block.
 
@@ -64,7 +65,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   use sections with webhooks, so re-run `documentator:export` before
   `documentator:check --against`. Apps without sections are unaffected. A webhook
   declared in more than one section, or on an endpoint outside every section,
-  appears in all of them.
+  appears in every section. An app with `cache.enabled` should re-run
+  `php artisan documentator:generate`, because section cache files written before
+  the upgrade keep every webhook until then.
 
 ## [3.0.0] - 2026-12-10
 

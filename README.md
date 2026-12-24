@@ -307,7 +307,8 @@ sidebar group is hidden while a method filter is active. Each webhook has a deep
 link (`#webhook-order-created` for `order.created`). Its page shows the payload
 and the expected response; there is no **Try it**, and the right-hand panel
 (behind the **Example** button on narrow screens) holds a read-only example
-payload with a **Copy** button.
+payload with a **Copy** button when the event has a payload. A webhook with no
+request body shows "No payload".
 
 Callbacks have no sidebar entry. They appear in a **Callbacks** block on the page
 of the operation that declares them.
@@ -334,8 +335,8 @@ Documentator redirects `/docs` to the first section and serves split specs at
 also writes section files next to the full cached spec.
 
 A webhook belongs to the section of the endpoint that declares it. One declared
-in more than one section, or on an endpoint outside every section, appears in all
-of them. Callbacks stay with their operation.
+in more than one section, or on an endpoint outside every section, appears in
+every section. Callbacks stay with their operation.
 
 Within a section, groups can come from controllers, path segments, or explicit
 `#[Group]` attributes:

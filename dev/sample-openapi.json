@@ -191,14 +191,16 @@
                   "coupon": { "type": ["string", "null"], "description": "Optional promo code.", "example": "SUMMER26" },
                   "items": { "type": "array", "items": { "$ref": "#/components/schemas/OrderItem" } },
                   "shipping_address": { "$ref": "#/components/schemas/Address" },
-                  "notes": { "type": "string", "maxLength": 500, "example": "Leave at front desk." }
+                  "notes": { "type": "string", "maxLength": 500, "example": "Leave at front desk." },
+                  "callback_url": { "type": "string", "format": "uri", "example": "https://shop.example/hooks/orders" }
                 }
               },
               "example": {
                 "customer_id": 1001,
                 "coupon": "SUMMER26",
                 "items": [{ "sku": "SKU-1001", "quantity": 2 }],
-                "notes": "Leave at front desk."
+                "notes": "Leave at front desk.",
+                "callback_url": "https://shop.example/hooks/orders"
               }
             }
           }
