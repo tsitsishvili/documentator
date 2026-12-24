@@ -12,6 +12,7 @@ const UI_FILES = {
   'overview.js': 'text/javascript',
   'snippets.js': 'text/javascript',
   'theme.js': 'text/javascript',
+  'webhooks.js': 'text/javascript',
 };
 
 // The existing tests were written against the dark theme.
@@ -1126,3 +1127,429 @@ for (const [stored, os] of [['dark', 'light'], ['light', 'dark']]) {
     expect(await page.evaluate(() => document.documentElement.style.colorScheme)).toBe(applied);
   });
 }
+
+function eventsSpec() {
+  const base = overviewSpec();
+  base.tags.push({ name: 'Webhooks', description: 'Subscription endpoints.' });
+  base.components.schemas = {
+    OrderEvent: {
+      type: 'object', required: ['order_id'],
+      properties: { order_id: { type: 'integer', example: 42 }, total: { type: 'number', example: 19.5 } },
+    },
+  };
+  base.paths['/api/webhooks'] = {
+    post: {
+      ...op('Webhooks', 'Subscribe'),
+      callbacks: {
+        deliveryStatus: {
+          '{$request.body#/callback_url}': {
+            post: {
+              summary: 'Delivery status callback',
+              requestBody: { required: true, content: { 'application/json': { schema: {
+                type: 'object', required: ['status'],
+                properties: { event_id: { type: 'integer' }, status: { type: 'string' } },
+              } } } },
+              responses: { 204: { description: 'Status received' } },
+            },
+          },
+        },
+      },
+    },
+  };
+  base.webhooks = {
+    'order.created': { post: {
+      operationId: 'webhookOrderCreated', summary: 'Order created', description: 'Fires after checkout.',
+      requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/OrderEvent' } } } },
+      responses: { 202: { description: 'Event accepted' } },
+    } },
+    'order-created': { post: { summary: 'Legacy alias', responses: { 200: { description: 'Webhook accepted' } } } },
+    '<b>refund</b>': { post: { summary: 'Refund issued', responses: { 200: { description: 'Webhook accepted' } } } },
+  };
+  return base;
+}
+
+test('webhook events get their own sidebar group, apart from a tag named Webhooks', async ({ page }) => {
+  await mount(page, eventsSpec());
+  const group = page.locator('[data-group-toggle="__webhooks"]');
+  const hooks = page.locator('.nav-item .method.m-hook');
+
+  await expect(group).toContainText('Webhook events');
+  await expect(group.locator('.nav-group__count')).toHaveText('3');
+  await expect(page.locator('[data-group-toggle]', { hasText: 'Webhooks' })).toHaveCount(1);
+  await expect(hooks).toHaveCount(3);
+  await expect(page.locator('.topbar__meta')).toContainText('7 endpoints');
+
+  await group.click();
+  await expect(hooks).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  await expect(page.locator('[data-group-toggle="__webhooks"]')).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('search finds a webhook and the method filter hides the group', async ({ page }) => {
+  await mount(page, eventsSpec());
+  await page.locator('#search').fill('refund');
+  await expect(page.locator('.nav-item')).toHaveCount(1);
+  await expect(page.locator('.nav-item .method')).toHaveText('hook');
+
+  await page.locator('#search').fill('');
+  await page.locator('[data-method-filter="post"]').click();
+  await expect(page.locator('[data-group-toggle="__webhooks"]')).toHaveCount(0);
+});
+
+test('a webhook page documents the payload and expected response', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, eventsSpec(), { hash: '#webhook-order-created' });
+  const doc = page.locator('article.endpoint--webhook');
+
+  await expect(doc.locator('.request-line .method.m-hook')).toHaveText('hook');
+  await expect(doc.locator('.request-line .path')).toHaveText('order.created');
+  await expect(doc.locator('.endpoint__summary')).toHaveText('Order created');
+  await expect(doc.locator('.endpoint__direction')).toHaveText('Sent by the API to your endpoint.');
+  await expect(doc.locator('.endpoint__meta')).toContainText('Webhook');
+  await expect(doc.locator('.endpoint__meta')).toContainText('POST');
+  await expect(doc.locator('.endpoint__meta')).toContainText('webhookOrderCreated');
+  await expect(doc.locator('.spec-section__title')).toHaveText(['Payload', 'Expected response']);
+  await expect(doc.locator('.row__name').first()).toContainText('order_id');
+  await expect(doc.locator('.status-pill')).toHaveText('202');
+  await expect(doc.locator('.response-row__desc')).toHaveText('Event accepted');
+  await expect(page.locator('#endpointLink')).toBeVisible();
+  await expect(page.locator('#endpointTry')).toHaveCount(0);
+});
+
+test('the request panel turns into a read-only example for a webhook', async ({ page }) => {
+  let sent = 0;
+  page.on('request', r => { if (r.url().startsWith('https://api.example.test')) sent += 1; });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, eventsSpec(), { hash: '#webhook-order-created' });
+
+  await expect(page.locator('#console')).toHaveAttribute('data-mode', 'example');
+  await expect(page.locator('#consoleTitle')).toHaveText('Example payload');
+  await expect(page.locator('#webhookExample')).toContainText('"order_id": 42');
+  await expect(page.locator('#webhookExample')).toContainText('"total": 19.5');
+  await expect(page.locator('#webhookExampleCopy')).toBeVisible();
+  await expect(page.locator('#send')).toBeHidden();
+  await expect(page.locator('#consoleResize')).toHaveAttribute('aria-label', 'Resize example panel');
+  await page.keyboard.press('Control+Enter');
+  // A send marks the console busy at once, long before its request is counted.
+  await expect(page.locator('#responseMount')).toBeEmpty();
+  expect(await page.locator('#consoleHead').getAttribute('data-busy')).toBeNull();
+  expect(sent).toBe(0);
+
+  await page.locator('.nav-item', { hasText: 'List users' }).click();
+  await expect(page.locator('#console')).toHaveAttribute('data-mode', 'request');
+  await expect(page.locator('#consoleTitle')).toHaveText('Request');
+  await expect(page.locator('#send')).toBeVisible();
+  await expect(page.locator('#consoleResize')).toHaveAttribute('aria-label', 'Resize request panel');
+});
+
+test('webhook names are escaped, slugs stay unique, and a missing payload is stated', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, eventsSpec(), { hash: '#webhook-order-created-2' });
+
+  await expect(page.locator('.endpoint__summary')).toHaveText('Legacy alias');
+  await expect(page.locator('article.endpoint--webhook')).toContainText('No payload');
+  await expect(page.locator('#console')).toContainText('No payload');
+  await expect(page.locator('#webhookExample, #webhookExampleCopy')).toHaveCount(0);
+
+  await page.locator('.nav-item', { hasText: 'Refund issued' }).click();
+  await expect(page.locator('.request-line .path')).toHaveText('<b>refund</b>');
+  await expect(page.locator('.request-line .path b, .nav-item__path b')).toHaveCount(0);
+  expect(new URL(page.url()).hash).toBe('#webhook-b-refund-b');
+  expect(errors).toEqual([]);
+});
+
+test('a webhook deep link opens even with a remembered method filter', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('documentator:/docs:method', 'get'));
+  await mount(page, eventsSpec(), { hash: '#webhook-order-created' });
+
+  await expect(page.locator('.endpoint__summary')).toHaveText('Order created');
+  await expect(page.locator('[data-group-toggle="__webhooks"]')).toHaveCount(0);
+});
+
+test('the drawer button reads Example for a webhook on a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 860 });
+  await mount(page, eventsSpec(), { hash: '#webhook-order-created' });
+
+  await expect(page.locator('#topbarTry')).toHaveText('Example');
+  await page.locator('#topbarTry').click();
+  await expect(page.locator('#console[data-open]')).toBeVisible();
+  await page.locator('#consoleClose').click();
+
+  await page.locator('.nav-item', { hasText: 'List users' }).click();
+  await expect(page.locator('#topbarTry')).toHaveText('Try it');
+});
+
+test('webhooks follow the section filter, and unmarked ones show everywhere', async ({ page }) => {
+  const sectioned = eventsSpec();
+  sectioned.paths['/api/orders'].get['x-documentator-section'] = 'API';
+  sectioned.paths['/api/users'].get['x-documentator-section'] = 'App';
+  sectioned.webhooks['order.created'].post['x-documentator-section'] = 'App';
+  await mount(page, sectioned);
+  const hooks = page.locator('.nav-item .method.m-hook');
+
+  await expect(hooks).toHaveCount(2);
+  await page.locator('#sectionFilter').selectOption('App');
+  await expect(hooks).toHaveCount(3);
+});
+
+test('saving auth or switching section leaves an open webhook as it is', async ({ page }) => {
+  const sectioned = eventsSpec();
+  sectioned.paths['/api/orders'].get['x-documentator-section'] = 'API';
+  sectioned.paths['/api/users'].get['x-documentator-section'] = 'App';
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, sectioned, { hash: '#webhook-order-created' });
+
+  await page.locator('#authBtn').click();
+  await page.locator('[data-auth-scheme]').fill('example-token');
+  await page.locator('#authSave').click();
+  await expect(page.locator('#webhookExample')).toContainText('"order_id": 42');
+
+  await page.locator('#sectionFilter').selectOption('App');
+  await expect(page.locator('.endpoint__summary')).toHaveText('Order created');
+});
+
+test('the hook pill takes no HTTP method colour in either theme', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const withQuery = eventsSpec();
+  withQuery.paths['/api/search'] = { query: op('Orders', 'Search') };
+  await mount(page, withQuery);
+
+  for (const theme of ['dark', 'light']) {
+    await page.emulateMedia({ colorScheme: theme });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const pills = await page.locator('.nav-item .method').evaluateAll(nodes =>
+      nodes.map(node => [node.textContent, getComputedStyle(node).color]));
+    const hook = pills.find(([name]) => name === 'hook')[1];
+    const methods = pills.filter(([name]) => name !== 'hook');
+
+    expect(new Set(methods.map(([name]) => name))).toEqual(new Set(['get', 'post', 'query', 'put', 'patch', 'delete']));
+    expect(methods.map(([, color]) => color)).not.toContain(hook);
+  }
+});
+
+test('a reply that arrives on a webhook page is discarded', async ({ page }) => {
+  let fail = false;
+  await page.route('https://api.example.test/**', async route => {
+    await new Promise(done => setTimeout(done, 800));
+    return fail ? route.abort() : route.fulfill({
+      contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"ok":true}',
+    });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, eventsSpec());
+
+  for (const failing of [false, true]) {
+    fail = failing;
+    await page.locator('.nav-item', { hasText: 'List users' }).click();
+    await page.locator('#send').click();
+    await expect(page.locator('#consoleHead[data-busy]')).toHaveCount(1);
+    await page.locator('.nav-item', { hasText: 'Order created' }).click();
+
+    // The busy state is dropped only once the reply has been dealt with.
+    await expect(page.locator('#consoleHead[data-busy]')).toHaveCount(0);
+    await expect(page.locator('#responseMount')).toBeEmpty();
+  }
+});
+
+test('the example drawer focuses Copy, or its close button when there is no payload', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 860 });
+  await mount(page, eventsSpec(), { hash: '#webhook-order-created' });
+  const focused = () => page.evaluate(() => document.activeElement.id);
+
+  await page.locator('#topbarTry').click();
+  await expect.poll(focused).toBe('webhookExampleCopy');
+  await page.locator('#consoleClose').click();
+
+  await page.locator('.nav-item', { hasText: 'Legacy alias' }).click();
+  await page.locator('#topbarTry').click();
+  await expect.poll(focused).toBe('consoleClose');
+});
+
+test('the example panel prefers the media example and admits when there is nothing to show', async ({ page }) => {
+  const events = eventsSpec();
+  const hook = (summary, media) => ({ post: {
+    summary, requestBody: { content: { 'application/json': media } }, responses: { 200: { description: 'OK' } },
+  } });
+  events.webhooks.exampled = hook('With example', {
+    schema: { type: 'object', properties: { id: { type: 'integer' } } },
+    example: { id: 7, note: 'from example' },
+  });
+  events.webhooks.bare = hook('Bare payload', {});
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, events, { hash: '#webhook-exampled' });
+
+  await expect(page.locator('#webhookExample')).toContainText('"note": "from example"');
+
+  await page.locator('.nav-item', { hasText: 'Bare payload' }).click();
+  await expect(page.locator('#consoleForm')).toHaveText('No example');
+  await expect(page.locator('#consoleForm p.row__desc')).toHaveCount(1);
+  await expect(page.locator('#webhookExample, #webhookExampleCopy')).toHaveCount(0);
+  await expect(page.locator('article.endpoint--webhook .spec-section').first()).toContainText('any');
+});
+
+test('an operation lists the callbacks it triggers', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, eventsSpec(), { hash: '#post-api-webhooks' });
+  const callback = page.locator('section.callbacks .callback');
+
+  await expect(page.locator('section.callbacks .spec-section__title')).toHaveText('Callbacks');
+  await expect(callback).toHaveCount(1);
+  await expect(callback.locator('.callback__name')).toHaveText('deliveryStatus');
+  await expect(callback.locator('.callback__expr')).toHaveText('{$request.body#/callback_url}');
+  await expect(callback.locator('.method.m-post')).toHaveText('post');
+  await expect(callback.locator('.callback__summary')).toHaveText('Delivery status callback');
+  await expect(callback.locator('.row__name')).toHaveText([/event_id/, /status/]);
+  await expect(callback.locator('.status-pill')).toHaveText('204');
+  await expect(callback.locator('.response-row__desc')).toHaveText('Status received');
+
+  await page.locator('.nav-item', { hasText: 'List users' }).click();
+  await expect(page.locator('section.callbacks')).toHaveCount(0);
+
+  await page.locator('#search').fill('deliveryStatus');
+  await expect(page.locator('.nav-item')).toHaveCount(0);
+});
+
+test('each callback expression and method gets its own block, with spec text kept as text', async ({ page }) => {
+  const events = eventsSpec();
+  events.paths['/api/webhooks'].post.callbacks = {
+    '<b>name</b>': {
+      '{$request.query.<i>url</i>}': {
+        post: { summary: '<i>summary</i>', description: '<img src=x> **bold**' },
+        get: {},
+      },
+      '{$response.body#/url}': {
+        put: { requestBody: { content: { 'text/plain': { schema: { type: 'string' } } } } },
+      },
+    },
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, events, { hash: '#post-api-webhooks' });
+  const callback = page.locator('section.callbacks .callback');
+
+  await expect(callback.locator('.method')).toHaveText(['get', 'post', 'put']);
+  await expect(callback.locator('.callback__name').first()).toHaveText('<b>name</b>');
+  await expect(callback.locator('.callback__expr').first()).toHaveText('{$request.query.<i>url</i>}');
+  await expect(callback.nth(0)).toContainText('No payload');
+  await expect(callback.nth(0).locator('.callback__summary, .callback__desc')).toHaveCount(0);
+  await expect(callback.nth(1).locator('.callback__summary')).toHaveText('<i>summary</i>');
+  await expect(callback.nth(1).locator('.callback__desc strong')).toHaveText('bold');
+  await expect(callback.nth(2).locator('.callback__label')).toContainText('Payload');
+  await expect(callback.nth(2)).toContainText('string');
+  await expect(page.locator('section.callbacks').locator('b, i, img')).toHaveCount(0);
+});
+
+test('overview links to each webhook event', async ({ page }) => {
+  await mount(page, eventsSpec());
+  const links = page.locator('section.overview__webhooks a');
+
+  await expect(links).toHaveCount(3);
+  await expect(links.first()).toHaveAttribute('href', '#webhook-order-created');
+  await expect(links.first()).toContainText('order.created');
+  await expect(links.first()).toContainText('Order created');
+  await expect(links.last()).toContainText('<b>refund</b>');
+  await expect(page.locator('section.overview__webhooks b')).toHaveCount(0);
+  await expect(page.locator('.overview__groups + .overview__webhooks')).toHaveCount(1);
+
+  await links.first().click();
+  await expect(page.locator('article.endpoint--webhook .endpoint__summary')).toHaveText('Order created');
+  await expect(page.locator('.endpoint__summary')).toBeFocused();
+  expect(new URL(page.url()).hash).toBe('#webhook-order-created');
+});
+
+test('overview has no webhook list when the spec has none', async ({ page }) => {
+  await mount(page, overviewSpec());
+  await expect(page.locator('section.overview__webhooks')).toHaveCount(0);
+});
+
+test('overview lists the webhooks of the current section and those without one', async ({ page }) => {
+  const openapi = eventsSpec();
+  openapi.paths['/api/orders'].get['x-documentator-section'] = 'API';
+  openapi.paths['/api/users'].get['x-documentator-section'] = 'App';
+  openapi.webhooks['order.created'].post['x-documentator-section'] = 'API';
+  openapi.webhooks['order-created'].post['x-documentator-section'] = 'App';
+  await mount(page, openapi);
+  const names = page.locator('.overview__webhooks .overview-hook__name');
+
+  await expect(names).toHaveText(['order.created', '<b>refund</b>']);
+  await page.locator('#sectionFilter').selectOption('App');
+  await expect(names).toHaveText(['order-created', '<b>refund</b>']);
+});
+
+test('a callback names a payload media type that is not JSON', async ({ page }) => {
+  const events = eventsSpec();
+  events.paths['/api/webhooks'].post.callbacks.plain = {
+    '{$request.body#/plain_url}': {
+      post: { requestBody: { content: { 'text/plain': { schema: { type: 'string' } } } } },
+    },
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, events, { hash: '#post-api-webhooks' });
+  const callback = page.locator('section.callbacks .callback');
+
+  await expect(callback.filter({ hasText: 'plain_url' }).locator('.spec-section__media')).toHaveText('text/plain');
+  await expect(callback.filter({ hasText: 'deliveryStatus' }).locator('.spec-section__media')).toHaveCount(0);
+});
+
+test('a callback payload is divided only from what follows it', async ({ page }) => {
+  const events = eventsSpec();
+  events.paths['/api/webhooks'].post.callbacks.bare = {
+    '{$request.body#/bare_url}': {
+      post: { requestBody: { content: { 'application/json': { schema: {
+        type: 'object', properties: { id: { type: 'integer' } },
+      } } } } },
+    },
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, events, { hash: '#post-api-webhooks' });
+  const payload = (name) => page.locator('section.callbacks .callback').filter({ hasText: name }).locator('.callback__payload');
+
+  await expect(payload('bare_url')).toHaveCSS('border-bottom-width', '0px');
+  await expect(payload('deliveryStatus')).toHaveCSS('border-bottom-width', '1px');
+});
+
+test('a long unbroken webhook name wraps inside the page heading', async ({ page }) => {
+  const name = 'billing.subscription.invoice.payment_action_required.v2';
+  const events = eventsSpec();
+  events.webhooks[name] = { post: { responses: { 200: { description: 'OK' } } } };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page, events, { hash: '#webhook-billing-subscription-invoice-payment-action-required-v2' });
+  const heading = page.locator('.endpoint__summary');
+  await expect(heading).toHaveText(name);
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    expect(await heading.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
+test('a deep link to an operation without a section clears the section filter', async ({ page }) => {
+  const openapi = overviewSpec();
+  openapi.paths = {
+    '/api/orders': { get: { ...op('Orders', 'List orders'), 'x-documentator-section': 'API' } },
+    '/app/users': { get: { ...op('Users', 'List users'), 'x-documentator-section': 'App' } },
+    '/internal/health': { get: op('Health', 'Health check') },
+  };
+  await mount(page, openapi, { hash: '#get-internal-health' });
+
+  await expect(page.locator('.endpoint__summary')).toHaveText('Health check');
+  await expect(page.locator('.nav-item', { hasText: 'Health check' })).toHaveCount(1);
+});
+
+test('only a deprecated webhook has the badge on its page', async ({ page }) => {
+  const events = eventsSpec();
+  events.webhooks['order-created'].post.deprecated = true;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, events, { hash: '#webhook-order-created-2' });
+  const badge = page.locator('article.endpoint--webhook .request-line .badge-deprecated');
+
+  await expect(page.locator('.endpoint__summary')).toHaveText('Legacy alias');
+  await expect(badge).toHaveText('Deprecated');
+
+  await page.locator('.nav-item', { hasText: 'Order created' }).click();
+  await expect(page.locator('.endpoint__summary')).toHaveText('Order created');
+  await expect(page.locator('.badge-deprecated')).toHaveCount(0);
+});

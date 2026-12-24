@@ -51,6 +51,7 @@
     --put: var(--amber);
     --patch: var(--violet);
     --delete: #f4527a;
+    --hook: #aab2c2;
     --m: var(--muted);
 
     /* Depth */
@@ -119,6 +120,7 @@
     --put: #8f5a06;
     --patch: #6d4fd8;
     --delete: #c81e4a;
+    --hook: #414b5c;
 
     /* Depth */
     --shadow-sm: 0 1px 2px rgba(16, 24, 40, .07);
@@ -587,6 +589,8 @@ a { color: inherit; }
 .m-put { --m: var(--put); }
 .m-patch { --m: var(--patch); }
 .m-delete { --m: var(--delete); }
+/* Neutral on purpose: every hue reads as one of the HTTP methods. */
+.m-hook { --m: var(--hook); }
 
 .badge-deprecated {
     font-family: var(--mono);
@@ -650,8 +654,8 @@ a { color: inherit; }
     font-weight: 600;
 }
 
-.endpoint__summary { font-size: 27px; line-height: 1.18; font-weight: 680; letter-spacing: -.02em; margin: 24px 0 0; }
-/* Focused by script after an overview card opens the page; it is not a control. */
+.endpoint__summary { font-size: 27px; line-height: 1.18; font-weight: 680; letter-spacing: -.02em; margin: 24px 0 0; overflow-wrap: anywhere; }
+/* Focused by script after an overview card or webhook link opens the page; it is not a control. */
 .endpoint__summary:focus { outline: none; }
 .endpoint__meta {
     display: flex;
@@ -705,13 +709,14 @@ a { color: inherit; }
     padding: 4px 10px; border-radius: 100px;
 }
 .endpoint__auth::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--put); box-shadow: 0 0 8px var(--put); }
+.endpoint__direction { margin: 14px 0 0; font-size: 13px; font-style: italic; color: var(--text-2); }
 .endpoint__desc { margin-top: 18px; font-size: 15px; line-height: 1.65; color: var(--text-2); }
-.endpoint__desc p { margin: 0 0 12px; }
-.endpoint__desc p:last-child { margin-bottom: 0; }
-.endpoint__desc ul { margin: 0 0 12px; padding-left: 20px; }
-.endpoint__desc li { margin: 3px 0; }
+.endpoint__desc p, .callback__desc p { margin: 0 0 12px; }
+.endpoint__desc p:last-child, .callback__desc p:last-child { margin-bottom: 0; }
+.endpoint__desc ul, .callback__desc ul { margin: 0 0 12px; padding-left: 20px; }
+.endpoint__desc li, .callback__desc li { margin: 3px 0; }
 
-.endpoint__desc code, .row__desc code, .response-row__desc code {
+.endpoint__desc code, .row__desc code, .response-row__desc code, .callback__desc code {
     font-family: var(--mono);
     font-size: .88em;
     color: var(--green);
@@ -720,8 +725,8 @@ a { color: inherit; }
     border-radius: 5px;
     padding: 1px 5px;
 }
-.endpoint__desc a, .row__desc a, .response-row__desc a { color: var(--accent-fg); text-decoration: underline; text-underline-offset: 2px; }
-.endpoint__desc strong, .row__desc strong { color: var(--text); font-weight: 650; }
+.endpoint__desc a, .row__desc a, .response-row__desc a, .callback__desc a { color: var(--accent-fg); text-decoration: underline; text-underline-offset: 2px; }
+.endpoint__desc strong, .row__desc strong, .callback__desc strong { color: var(--text); font-weight: 650; }
 
 /* Spec sections as shadow-boxed cards */
 .spec-section {
@@ -810,6 +815,34 @@ a { color: inherit; }
 .status-pill[data-class="4"], .status-pill[data-class="5"], .status-pill[data-class="x"] { --m: var(--delete); }
 .response-row__desc { font-size: 13.5px; color: var(--text-2); }
 
+/* Callbacks: each request the API makes back is a sub-block of its section. */
+.callback {
+    margin-top: 12px;
+    padding: 14px 16px;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+.callback__name { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--text); margin: 0 0 8px; }
+.callback__request { display: flex; align-items: baseline; gap: 10px; }
+.callback__expr { min-width: 0; font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--text-2); }
+.callback__summary { margin: 10px 0 0; font-size: 14px; color: var(--text); }
+.callback__desc { margin-top: 6px; font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
+.callback__label {
+    display: flex; align-items: center; gap: 9px;
+    font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--text-2); margin-top: 14px;
+}
+.callback__payload { border-bottom: 1px solid var(--border); }
+.callback__payload .row:last-child { padding-bottom: 13px; }
+.callback__payload > .row__desc { margin: 8px 0; }
+.callback > .row__desc { margin: 12px 0 0; }
+/* With no response after it, the card's own edge closes the payload. */
+.callback__payload:last-child { border-bottom: 0; }
+.callback__payload:last-child .row:last-child { padding-bottom: 0; }
+.callback__payload:last-child > .row__desc { margin-bottom: 0; }
+
 /* ---------- Overview ---------- */
 
 .layout[data-view="overview"] { grid-template-columns: var(--rail) minmax(0, 1fr); }
@@ -888,6 +921,24 @@ a { color: inherit; }
 .overview-card__desc { font-size: 13px; line-height: 1.5; color: var(--text-2); }
 .overview-card__desc code { font-family: var(--mono); font-size: .9em; }
 .overview-card__count { margin-top: auto; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.overview__webhooks { margin-top: 30px; }
+.overview__hooks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.overview-hook {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+    color: var(--text);
+    text-decoration: none;
+    background: var(--surface);
+    border: 1px solid var(--border-control-quiet);
+    border-radius: 8px;
+    padding: 12px 16px;
+    box-shadow: var(--shadow), var(--lift);
+}
+.overview-hook:hover { border-color: var(--accent-fg); }
+.overview-hook__name { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+.overview-hook__summary { font-size: 13px; line-height: 1.5; color: var(--text-2); }
 
 /* ---------- Console ---------- */
 
@@ -1411,6 +1462,12 @@ body.is-resizing-console {
 .console__body::-webkit-scrollbar-thumb, .response__body::-webkit-scrollbar-thumb {
     background: var(--surface-3); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box;
 }
+
+/* A webhook's panel is an example to read, not a request to send. */
+.console[data-mode="example"] .console__foot { display: none; }
+/* The panel body already scrolls, so the payload does not scroll inside it. */
+.console[data-mode="example"] .example-code { max-height: none; }
+#webhookExampleCopy { margin-top: 14px; }
 
 /* ---------- Light theme adjustments ---------- */
 
