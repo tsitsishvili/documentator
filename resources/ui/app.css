@@ -792,6 +792,7 @@ a { color: inherit; }
     padding: 3px 10px;
 }
 .overview__auth .btn-ghost { margin-top: 14px; }
+.overview__auth .btn-ghost:hover { color: var(--accent-fg); border-color: var(--accent-fg); }
 .overview__groups { margin-top: 30px; }
 .overview__heading {
     font-family: var(--mono);

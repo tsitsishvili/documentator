@@ -27,11 +27,19 @@ export function createOverview(deps) {
         return rows ? section('servers', 'Servers', rows) : '';
     }
 
+    /* authHint names a location for apiKey only; these types use the header. */
+    function schemeHint(scheme) {
+        var type = scheme && scheme.type;
+        var inHeader = type === 'http' || type === 'oauth2' || type === 'openIdConnect';
+
+        return deps.authHint(scheme) + (inHeader ? ' · Authorization header' : '');
+    }
+
     function authentication() {
         var schemes = deps.securitySchemes();
         var rows = Object.keys(schemes).map(function (key) {
             return '<div class="row overview__scheme"><div class="row__name">' + esc(key) + '</div>' +
-                '<div class="row__type">' + esc(deps.authHint(schemes[key])) + '</div></div>';
+                '<div class="row__type">' + esc(schemeHint(schemes[key])) + '</div></div>';
         }).join('');
 
         return rows ? section('auth', 'Authentication',

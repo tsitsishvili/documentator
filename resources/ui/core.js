@@ -315,7 +315,9 @@ export function start(deps) {
     }
 
     function applyHash() {
-        var id = state.slugToId[decodeURIComponent((location.hash || '').slice(1))];
+        var slug = decodeURIComponent((location.hash || '').slice(1));
+        // Own keys only: "#constructor" must not match an inherited object member.
+        var id = Object.prototype.hasOwnProperty.call(state.slugToId, slug) ? state.slugToId[slug] : '';
         if (id) {
             var entry = entryById(id);
             if (entry && state.sectionFilter && entry.section !== state.sectionFilter) {

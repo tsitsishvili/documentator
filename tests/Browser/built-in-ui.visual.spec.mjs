@@ -515,6 +515,7 @@ test('overview is the landing page', async ({ page }) => {
   await expect(page.locator('.overview__desc strong')).toHaveText('API');
   await expect(page.locator('.overview__server')).toContainText('https://api.example.test');
   await expect(page.locator('.overview__scheme')).toHaveCount(1);
+  await expect(page.locator('.overview__scheme')).toContainText('Authorization header');
   await expect(page.locator('.overview-card')).toHaveCount(2);
   await expect(page.locator('.overview-card').first()).toContainText('Orders');
   await expect(page.locator('.overview-card').first().locator('.overview-card__count')).toHaveText('5 endpoints');
@@ -541,7 +542,16 @@ test('overview cards open endpoints and the sidebar entry comes back', async ({ 
   await expect(page.locator('#console')).toBeVisible();
   await expect(page.locator('.layout')).toHaveAttribute('data-view', 'endpoint');
 
+  await page.goBack();
+  await expect(page.locator('.overview__title')).toBeVisible();
+  await expect(page.locator('.nav-overview')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('.nav-item[aria-current]')).toHaveCount(0);
+
+  await page.locator('.overview-card', { hasText: 'Users' }).click();
+  await expect(page.locator('.nav-item[aria-current]')).toHaveCount(1);
+
   await page.locator('.nav-overview').click();
+  await expect(page.locator('.nav-item[aria-current]')).toHaveCount(0);
   await expect(page.locator('.overview__title')).toBeVisible();
   expect(new URL(page.url()).hash).toBe('#overview');
 
@@ -591,4 +601,38 @@ test('switching section on the overview stays there', async ({ page }) => {
   await page.locator('#sectionFilter').selectOption('Admin');
   await expect(page.locator('.overview-card__name')).toHaveText(['Users']);
   await expect(page.locator('.layout')).toHaveAttribute('data-view', 'overview');
+});
+
+test('overview says where an apiKey is sent', async ({ page }) => {
+  const openapi = overviewSpec();
+  openapi.components.securitySchemes = { tenant: { type: 'apiKey', in: 'header', name: 'X-Tenant' } };
+  await mount(page, openapi);
+
+  await expect(page.locator('.overview__scheme')).toContainText('X-Tenant');
+  await expect(page.locator('.overview__scheme')).not.toContainText('Authorization header');
+});
+
+for (const hash of ['#constructor', '#__proto__']) {
+  test(`an unknown hash named like an object member (${hash}) lands on overview`, async ({ page }) => {
+    await mount(page, overviewSpec(), { hash });
+
+    await expect(page.locator('.overview__title')).toBeVisible();
+    await expect(page.locator('.layout')).toHaveAttribute('data-view', 'overview');
+  });
+}
+
+test('overview Authorize button hovers in the accent colour', async ({ page }) => {
+  await mount(page, overviewSpec());
+  const accent = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = 'var(--accent-fg)';
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+
+  const button = page.locator('#overviewAuth');
+  await button.hover();
+  await expect(button).toHaveCSS('border-top-color', accent);
+  await expect(button).toHaveCSS('color', accent);
 });
