@@ -1269,6 +1269,7 @@ export function start(deps) {
         var isWebhook = entry.kind === 'webhook';
         document.getElementById('console').dataset.mode = isWebhook ? 'example' : 'request';
         document.getElementById('consoleTitle').textContent = isWebhook ? 'Example payload' : 'Request';
+        document.getElementById('consoleResize').setAttribute('aria-label', isWebhook ? 'Resize example panel' : 'Resize request panel');
         if (isWebhook) {
             renderWebhook(entry);
         } else {
@@ -1420,6 +1421,8 @@ export function start(deps) {
             }).join('');
             html += '</section>';
         }
+
+        html += webhooks.callbacksHtml(op);
 
         html += '</article>';
         showDoc(html, entry);
@@ -2322,6 +2325,7 @@ export function start(deps) {
         resolveSchema: resolveSchema,
         schemaSection: schemaSection,
         rowsFromSchema: rowsFromSchema,
+        schemaType: schemaType,
         sample: sample,
         highlightJson: highlightJson,
         statusClass: statusClass,

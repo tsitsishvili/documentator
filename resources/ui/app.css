@@ -711,12 +711,12 @@ a { color: inherit; }
 .endpoint__auth::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--put); box-shadow: 0 0 8px var(--put); }
 .endpoint__direction { margin: 14px 0 0; font-size: 13px; font-style: italic; color: var(--text-2); }
 .endpoint__desc { margin-top: 18px; font-size: 15px; line-height: 1.65; color: var(--text-2); }
-.endpoint__desc p { margin: 0 0 12px; }
-.endpoint__desc p:last-child { margin-bottom: 0; }
-.endpoint__desc ul { margin: 0 0 12px; padding-left: 20px; }
-.endpoint__desc li { margin: 3px 0; }
+.endpoint__desc p, .callback__desc p { margin: 0 0 12px; }
+.endpoint__desc p:last-child, .callback__desc p:last-child { margin-bottom: 0; }
+.endpoint__desc ul, .callback__desc ul { margin: 0 0 12px; padding-left: 20px; }
+.endpoint__desc li, .callback__desc li { margin: 3px 0; }
 
-.endpoint__desc code, .row__desc code, .response-row__desc code {
+.endpoint__desc code, .row__desc code, .response-row__desc code, .callback__desc code {
     font-family: var(--mono);
     font-size: .88em;
     color: var(--green);
@@ -725,8 +725,8 @@ a { color: inherit; }
     border-radius: 5px;
     padding: 1px 5px;
 }
-.endpoint__desc a, .row__desc a, .response-row__desc a { color: var(--accent-fg); text-decoration: underline; text-underline-offset: 2px; }
-.endpoint__desc strong, .row__desc strong { color: var(--text); font-weight: 650; }
+.endpoint__desc a, .row__desc a, .response-row__desc a, .callback__desc a { color: var(--accent-fg); text-decoration: underline; text-underline-offset: 2px; }
+.endpoint__desc strong, .row__desc strong, .callback__desc strong { color: var(--text); font-weight: 650; }
 
 /* Spec sections as shadow-boxed cards */
 .spec-section {
@@ -814,6 +814,29 @@ a { color: inherit; }
 .status-pill[data-class="3"] { --m: var(--put); }
 .status-pill[data-class="4"], .status-pill[data-class="5"], .status-pill[data-class="x"] { --m: var(--delete); }
 .response-row__desc { font-size: 13.5px; color: var(--text-2); }
+
+/* Callbacks: each request the API makes back is a sub-block of its section. */
+.callback {
+    margin-top: 12px;
+    padding: 14px 16px;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+.callback__name { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--text); margin: 0 0 8px; }
+.callback__request { display: flex; align-items: baseline; gap: 10px; }
+.callback__expr { min-width: 0; font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--text-2); }
+.callback__summary { margin: 10px 0 0; font-size: 14px; color: var(--text); }
+.callback__desc { margin-top: 6px; font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
+.callback__label {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--text-2); margin-top: 14px;
+}
+.callback__payload { border-bottom: 1px solid var(--border); }
+.callback__payload .row:last-child { padding-bottom: 13px; }
+.callback__payload > .row__desc { margin: 8px 0; }
+.callback > .row__desc { margin: 12px 0 0; }
 
 /* ---------- Overview ---------- */
 

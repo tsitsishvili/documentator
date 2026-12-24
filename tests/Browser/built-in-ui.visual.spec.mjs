@@ -1229,13 +1229,18 @@ test('the request panel turns into a read-only example for a webhook', async ({ 
   await expect(page.locator('#webhookExample')).toContainText('"total": 19.5');
   await expect(page.locator('#webhookExampleCopy')).toBeVisible();
   await expect(page.locator('#send')).toBeHidden();
+  await expect(page.locator('#consoleResize')).toHaveAttribute('aria-label', 'Resize example panel');
   await page.keyboard.press('Control+Enter');
+  // A send marks the console busy at once, long before its request is counted.
+  await expect(page.locator('#responseMount')).toBeEmpty();
+  expect(await page.locator('#consoleHead').getAttribute('data-busy')).toBeNull();
   expect(sent).toBe(0);
 
   await page.locator('.nav-item', { hasText: 'List users' }).click();
   await expect(page.locator('#console')).toHaveAttribute('data-mode', 'request');
   await expect(page.locator('#consoleTitle')).toHaveText('Request');
   await expect(page.locator('#send')).toBeVisible();
+  await expect(page.locator('#consoleResize')).toHaveAttribute('aria-label', 'Resize request panel');
 });
 
 test('webhook names are escaped, slugs stay unique, and a missing payload is stated', async ({ page }) => {
@@ -1308,7 +1313,9 @@ test('saving auth or switching section leaves an open webhook as it is', async (
 
 test('the hook pill takes no HTTP method colour in either theme', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await mount(page, eventsSpec());
+  const withQuery = eventsSpec();
+  withQuery.paths['/api/search'] = { query: op('Orders', 'Search') };
+  await mount(page, withQuery);
 
   for (const theme of ['dark', 'light']) {
     await page.emulateMedia({ colorScheme: theme });
@@ -1318,7 +1325,7 @@ test('the hook pill takes no HTTP method colour in either theme', async ({ page 
     const hook = pills.find(([name]) => name === 'hook')[1];
     const methods = pills.filter(([name]) => name !== 'hook');
 
-    expect(new Set(methods.map(([name]) => name))).toEqual(new Set(['get', 'post', 'put', 'patch', 'delete']));
+    expect(new Set(methods.map(([name]) => name))).toEqual(new Set(['get', 'post', 'query', 'put', 'patch', 'delete']));
     expect(methods.map(([, color]) => color)).not.toContain(hook);
   }
 });
@@ -1359,4 +1366,77 @@ test('the example drawer focuses Copy, or its close button when there is no payl
   await page.locator('.nav-item', { hasText: 'Legacy alias' }).click();
   await page.locator('#topbarTry').click();
   await expect.poll(focused).toBe('consoleClose');
+});
+
+test('the example panel prefers the media example and admits when there is nothing to show', async ({ page }) => {
+  const events = eventsSpec();
+  const hook = (summary, media) => ({ post: {
+    summary, requestBody: { content: { 'application/json': media } }, responses: { 200: { description: 'OK' } },
+  } });
+  events.webhooks.exampled = hook('With example', {
+    schema: { type: 'object', properties: { id: { type: 'integer' } } },
+    example: { id: 7, note: 'from example' },
+  });
+  events.webhooks.bare = hook('Bare payload', {});
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, events, { hash: '#webhook-exampled' });
+
+  await expect(page.locator('#webhookExample')).toContainText('"note": "from example"');
+
+  await page.locator('.nav-item', { hasText: 'Bare payload' }).click();
+  await expect(page.locator('#consoleForm')).toHaveText('No example');
+  await expect(page.locator('#consoleForm p.row__desc')).toHaveCount(1);
+  await expect(page.locator('#webhookExample, #webhookExampleCopy')).toHaveCount(0);
+  await expect(page.locator('article.endpoint--webhook .spec-section').first()).toContainText('any');
+});
+
+test('an operation lists the callbacks it triggers', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, eventsSpec(), { hash: '#post-api-webhooks' });
+  const callback = page.locator('section.callbacks .callback');
+
+  await expect(page.locator('section.callbacks .spec-section__title')).toHaveText('Callbacks');
+  await expect(callback).toHaveCount(1);
+  await expect(callback.locator('.callback__name')).toHaveText('deliveryStatus');
+  await expect(callback.locator('.callback__expr')).toHaveText('{$request.body#/callback_url}');
+  await expect(callback.locator('.method.m-post')).toHaveText('post');
+  await expect(callback.locator('.callback__summary')).toHaveText('Delivery status callback');
+  await expect(callback.locator('.row__name')).toHaveText([/event_id/, /status/]);
+  await expect(callback.locator('.status-pill')).toHaveText('204');
+  await expect(callback.locator('.response-row__desc')).toHaveText('Status received');
+
+  await page.locator('.nav-item', { hasText: 'List users' }).click();
+  await expect(page.locator('section.callbacks')).toHaveCount(0);
+
+  await page.locator('#search').fill('deliveryStatus');
+  await expect(page.locator('.nav-item')).toHaveCount(0);
+});
+
+test('each callback expression and method gets its own block, with spec text kept as text', async ({ page }) => {
+  const events = eventsSpec();
+  events.paths['/api/webhooks'].post.callbacks = {
+    '<b>name</b>': {
+      '{$request.query.<i>url</i>}': {
+        post: { summary: '<i>summary</i>', description: '<img src=x> **bold**' },
+        get: {},
+      },
+      '{$response.body#/url}': {
+        put: { requestBody: { content: { 'text/plain': { schema: { type: 'string' } } } } },
+      },
+    },
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, events, { hash: '#post-api-webhooks' });
+  const callback = page.locator('section.callbacks .callback');
+
+  await expect(callback.locator('.method')).toHaveText(['get', 'post', 'put']);
+  await expect(callback.locator('.callback__name').first()).toHaveText('<b>name</b>');
+  await expect(callback.locator('.callback__expr').first()).toHaveText('{$request.query.<i>url</i>}');
+  await expect(callback.nth(0)).toContainText('No payload');
+  await expect(callback.nth(0).locator('.callback__summary, .callback__desc')).toHaveCount(0);
+  await expect(callback.nth(1).locator('.callback__summary')).toHaveText('<i>summary</i>');
+  await expect(callback.nth(1).locator('.callback__desc strong')).toHaveText('bold');
+  await expect(callback.nth(2).locator('.callback__label')).toHaveText('Payload');
+  await expect(callback.nth(2)).toContainText('string');
+  await expect(page.locator('section.callbacks').locator('b, i, img')).toHaveCount(0);
 });

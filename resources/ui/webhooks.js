@@ -1,5 +1,6 @@
 /*
- * Documentator — webhook events: the sidebar entries, the webhook page and the example payload panel.
+ * Documentator — webhook events (the sidebar entries, the webhook page and the example payload panel)
+ * and the callbacks block of an operation page.
  * Every value read from the OpenAPI document goes through esc, inline or block.
  */
 export function createWebhooks(deps) {
@@ -74,19 +75,21 @@ export function createWebhooks(deps) {
         return deps.schemaSection('Payload', body.schema, body.mediaType === 'application/json' ? null : body.mediaType);
     }
 
+    function responseRows(responses) {
+        return Object.keys(responses || {}).map(function (code) {
+            var response = responses[code] || {};
+
+            return '<div class="response-block"><div class="response-row">' +
+                '<span class="status-pill" data-class="' + deps.statusClass(+code) + '">' + esc(code) + '</span>' +
+                '<span class="response-row__desc">' + deps.inline(response.description || '') + '</span></div></div>';
+        }).join('');
+    }
+
     function responseSection(responses) {
-        var codes = Object.keys(responses || {});
-        if (!codes.length) return '';
+        var rows = responseRows(responses);
+        if (!rows) return '';
 
-        return '<section class="spec-section"><h2 class="spec-section__title">Expected response</h2>' +
-            codes.map(function (code) {
-                var response = responses[code] || {};
-
-                return '<div class="response-block"><div class="response-row">' +
-                    '<span class="status-pill" data-class="' + deps.statusClass(+code) + '">' + esc(code) + '</span>' +
-                    '<span class="response-row__desc">' + deps.inline(response.description || '') + '</span></div></div>';
-            }).join('') +
-            '</section>';
+        return '<section class="spec-section"><h2 class="spec-section__title">Expected response</h2>' + rows + '</section>';
     }
 
     function chip(text) {
@@ -120,6 +123,8 @@ export function createWebhooks(deps) {
         var body = payload(entry.op);
         if (!body) return noPayload();
 
+        if (body.media.example === undefined && !body.media.schema) return '<p class="row__desc">No example</p>';
+
         var value = body.media.example !== undefined ? body.media.example : deps.sample(body.schema);
 
         return '<pre class="example-code" id="webhookExample">' +
@@ -127,5 +132,50 @@ export function createWebhooks(deps) {
             '<button class="snippet__copy" id="webhookExampleCopy" type="button">Copy</button>';
     }
 
-    return { entries: entries, docHtml: docHtml, panelHtml: panelHtml };
+    function callbackPayload(op) {
+        var body = payload(op);
+        if (!body) return noPayload();
+
+        return '<div class="callback__label">Payload</div><div class="callback__payload">' +
+            (deps.rowsFromSchema(body.schema) || '<p class="row__desc">' + esc(deps.schemaType(body.schema)) + '</p>') +
+            '</div>';
+    }
+
+    function callbackBlock(name, expression, method, op) {
+        return '<div class="callback">' +
+            '<h3 class="callback__name">' + esc(name) + '</h3>' +
+            '<div class="callback__request"><span class="method m-' + method + '">' + method + '</span>' +
+                '<code class="callback__expr">' + esc(expression) + '</code></div>' +
+            (op.summary ? '<p class="callback__summary">' + esc(op.summary) + '</p>' : '') +
+            (op.description ? '<div class="callback__desc">' + deps.block(op.description) + '</div>' : '') +
+            callbackPayload(op) +
+            responseRows(op.responses) +
+        '</div>';
+    }
+
+    /* The requests an operation makes back to the caller: one block per name, expression and method. */
+    function callbacksHtml(op) {
+        var callbacks = isObject(op.callbacks) ? op.callbacks : {};
+        var blocks = [];
+
+        Object.keys(callbacks).forEach(function (name) {
+            var expressions = isObject(callbacks[name]) ? callbacks[name] : {};
+
+            Object.keys(expressions).forEach(function (expression) {
+                var item = expressions[expression];
+                if (!isObject(item)) return;
+
+                deps.METHODS.filter(function (method) { return isObject(item[method]); }).forEach(function (method) {
+                    blocks.push(callbackBlock(name, expression, method, item[method]));
+                });
+            });
+        });
+
+        if (!blocks.length) return '';
+
+        return '<section class="spec-section callbacks"><h2 class="spec-section__title">Callbacks</h2>' +
+            blocks.join('') + '</section>';
+    }
+
+    return { entries: entries, docHtml: docHtml, panelHtml: panelHtml, callbacksHtml: callbacksHtml };
 }
