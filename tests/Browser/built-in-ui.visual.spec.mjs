@@ -785,3 +785,51 @@ for (const [width, cap] of [[1440, 180], [390, 96]]) {
     expect(actions.x + actions.width).toBeLessThanOrEqual(width + 0.5);
   });
 }
+
+for (const [state, hash] of [['overview', ''], ['an endpoint', '#get-api-orders']]) {
+  test(`every method filter is reachable by keyboard when pills are dropped (${state})`, async ({ page }) => {
+    await page.setViewportSize({ width: 821, height: 860 });
+    const openapi = longTitleSpec();
+    for (const method of ['query', 'head', 'options']) openapi.paths['/api/users'][method] = op('Users', `${method} users`);
+    await mount(page, openapi, { hash });
+
+    const pills = page.locator('.topbar__method');
+    // Whether the pill (or count) lies fully inside the visible row, and how far the row has scrolled.
+    const inRow = locator => locator.evaluate(el => {
+      const meta = el.closest('.topbar__meta');
+      const box = meta.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5;
+    });
+    const count = page.locator('.topbar__meta > span:first-child');
+    const positions = () => pills.evaluateAll(all => all.map(el => [el.offsetLeft, el.offsetTop]));
+
+    const total = await pills.count();
+    let dropped = 0;
+    for (let i = 0; i < total; i += 1) if (!await inRow(pills.nth(i))) dropped += 1;
+    expect(dropped).toBeGreaterThan(0);
+    const before = await positions();
+
+    for (let i = 0; i < total; i += 1) {
+      const pill = pills.nth(i);
+      for (let presses = 0; presses < 5 && !await pill.evaluate(el => el === document.activeElement); presses += 1) {
+        await page.keyboard.press('Tab');
+      }
+      await expect(pill).toBeFocused();
+      expect(await inRow(pill), `pill ${i} is visible`).toBe(true);
+      expect(await inRow(count), `count is visible on pill ${i}`).toBe(true);
+      expect(await page.locator('.topbar__meta').evaluate(el => [el.scrollLeft, el.scrollTop])).toEqual([0, 0]);
+      expect(await topbarProblems(page)).toEqual([]);
+    }
+
+    await page.keyboard.press('Tab');
+    expect(await topbarProblems(page)).toEqual([]);
+    expect(await positions()).toEqual(before);
+
+    await page.keyboard.press('Shift+Tab');
+    const last = pills.nth(total - 1);
+    await expect(last).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(last).toHaveClass(/is-active/);
+  });
+}

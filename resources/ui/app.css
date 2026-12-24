@@ -253,7 +253,8 @@ a { color: inherit; }
     padding: 3px 10px;
 }
 /* The part that gives way: one row tall, so a pill that does not fit wraps out of sight
-   instead of being cut. The padding leaves room for the focus outline. */
+   instead of being cut. Clipped rather than hidden, so focusing that pill cannot scroll
+   the row. The padding leaves room for the focus outline. */
 .topbar__meta {
     display: flex;
     flex: 1 1 0;
@@ -268,12 +269,14 @@ a { color: inherit; }
     color: var(--muted);
     font-family: var(--mono);
     font-size: 11px;
-    overflow: hidden;
+    overflow: clip;
 }
-/* Room for the count and the active filter side by side. */
+/* Room for the count and one pill side by side: the active filter, or the focused one,
+   which may be the widest label. */
 .topbar__meta:has(.is-active) { min-width: 184px; }
+.topbar__meta:has(:focus-visible) { min-width: 192px; }
 .topbar__meta > span:first-child {
-    order: -2;
+    order: -3;
     white-space: nowrap;
     line-height: 20px;
 }
@@ -291,6 +294,8 @@ a { color: inherit; }
     cursor: pointer;
 }
 .topbar__method.is-active { order: -1; }
+/* Keyboard focus brings a dropped pill into the row, ahead of the active one. */
+.topbar__method:focus-visible { order: -2; }
 .topbar__method:hover,
 .topbar__method.is-active {
     color: var(--text);
@@ -1434,7 +1439,7 @@ body.is-resizing-console {
     .topbar__menu { display: block; }
     /* Only the active method filter stays, so it can still be cleared. */
     .topbar__meta,
-    .topbar__meta:has(.is-active) { flex: none; min-width: 0; }
+    .topbar__meta:has(.is-active, :focus-visible) { flex: none; min-width: 0; }
     .topbar__meta:not(:has(.is-active)),
     .topbar__meta > :not(.topbar__method.is-active) { display: none; }
     .topbar__actions { gap: 10px; }
