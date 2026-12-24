@@ -1305,3 +1305,58 @@ test('saving auth or switching section leaves an open webhook as it is', async (
   await page.locator('#sectionFilter').selectOption('App');
   await expect(page.locator('.endpoint__summary')).toHaveText('Order created');
 });
+
+test('the hook pill takes no HTTP method colour in either theme', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, eventsSpec());
+
+  for (const theme of ['dark', 'light']) {
+    await page.emulateMedia({ colorScheme: theme });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const pills = await page.locator('.nav-item .method').evaluateAll(nodes =>
+      nodes.map(node => [node.textContent, getComputedStyle(node).color]));
+    const hook = pills.find(([name]) => name === 'hook')[1];
+    const methods = pills.filter(([name]) => name !== 'hook');
+
+    expect(new Set(methods.map(([name]) => name))).toEqual(new Set(['get', 'post', 'put', 'patch', 'delete']));
+    expect(methods.map(([, color]) => color)).not.toContain(hook);
+  }
+});
+
+test('a reply that arrives on a webhook page is discarded', async ({ page }) => {
+  let fail = false;
+  await page.route('https://api.example.test/**', async route => {
+    await new Promise(done => setTimeout(done, 800));
+    return fail ? route.abort() : route.fulfill({
+      contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"ok":true}',
+    });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, eventsSpec());
+
+  for (const failing of [false, true]) {
+    fail = failing;
+    await page.locator('.nav-item', { hasText: 'List users' }).click();
+    await page.locator('#send').click();
+    await expect(page.locator('#consoleHead[data-busy]')).toHaveCount(1);
+    await page.locator('.nav-item', { hasText: 'Order created' }).click();
+
+    // The busy state is dropped only once the reply has been dealt with.
+    await expect(page.locator('#consoleHead[data-busy]')).toHaveCount(0);
+    await expect(page.locator('#responseMount')).toBeEmpty();
+  }
+});
+
+test('the example drawer focuses Copy, or its close button when there is no payload', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 860 });
+  await mount(page, eventsSpec(), { hash: '#webhook-order-created' });
+  const focused = () => page.evaluate(() => document.activeElement.id);
+
+  await page.locator('#topbarTry').click();
+  await expect.poll(focused).toBe('webhookExampleCopy');
+  await page.locator('#consoleClose').click();
+
+  await page.locator('.nav-item', { hasText: 'Legacy alias' }).click();
+  await page.locator('#topbarTry').click();
+  await expect.poll(focused).toBe('consoleClose');
+});

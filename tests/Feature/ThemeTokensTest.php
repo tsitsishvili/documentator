@@ -21,7 +21,7 @@ it('keeps every dark token value', function () {
         '--accent-fg' => 'var(--accent)', '--on-accent' => '#06251c',
         '--grad' => 'linear-gradient(125deg, var(--accent), var(--accent-2))',
         '--get' => '#2fd4a3', '--post' => '#4d8dff', '--query' => '#a77bf3',
-        '--put' => 'var(--amber)', '--patch' => 'var(--violet)', '--delete' => '#f4527a', '--hook' => '#4cc9f0', '--m' => 'var(--muted)',
+        '--put' => 'var(--amber)', '--patch' => 'var(--violet)', '--delete' => '#f4527a', '--hook' => '#aab2c2', '--m' => 'var(--muted)',
         '--shadow-sm' => '0 1px 2px rgba(0, 0, 0, .36)',
         '--shadow' => '0 10px 28px -16px rgba(0, 0, 0, .62), 0 1px 5px rgba(0, 0, 0, .28)',
         '--shadow-lg' => '0 28px 70px -22px rgba(0, 0, 0, .7)',

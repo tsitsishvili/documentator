@@ -975,7 +975,9 @@ export function start(deps) {
             close(document.getElementById('sidebar'), scrim);
             scrim.removeAttribute('data-show');
         }
-        var first = consoleEl.querySelector('#consoleForm .input, #consoleForm .select, #consoleForm .textarea, #consoleForm button, .send');
+        // An example without a payload has no control of its own, and Send is hidden beside it.
+        var first = consoleEl.querySelector('#consoleForm .input, #consoleForm .select, #consoleForm .textarea, #consoleForm button') ||
+            consoleEl.querySelector(consoleEl.dataset.mode === 'example' ? '#consoleClose' : '.send');
         if (first) first.focus();
     }
 
@@ -1967,6 +1969,13 @@ export function start(deps) {
         return true;
     }
 
+    /* A webhook's panel holds an example, so a reply that arrives there has nowhere to go. */
+    function isWebhookOpen() {
+        var current = state.currentId ? entryById(state.currentId) : null;
+
+        return !!current && current.kind === 'webhook';
+    }
+
     function send() {
         var req = readForm();
         var btn = document.getElementById('send');
@@ -2014,10 +2023,10 @@ export function start(deps) {
         var started = performance.now();
         fetch(req.url, options).then(function (res) {
             return res.text().then(function (text) {
-                renderResponse(res, text, Math.round(performance.now() - started));
+                if (!isWebhookOpen()) renderResponse(res, text, Math.round(performance.now() - started));
             });
         }).catch(function (err) {
-            renderError(err, req.url);
+            if (!isWebhookOpen()) renderError(err, req.url);
         }).then(function () {
             btn.disabled = false;
             head.removeAttribute('data-busy');

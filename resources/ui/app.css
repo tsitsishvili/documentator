@@ -51,7 +51,7 @@
     --put: var(--amber);
     --patch: var(--violet);
     --delete: #f4527a;
-    --hook: #4cc9f0;
+    --hook: #aab2c2;
     --m: var(--muted);
 
     /* Depth */
@@ -120,7 +120,7 @@
     --put: #8f5a06;
     --patch: #6d4fd8;
     --delete: #c81e4a;
-    --hook: #0e7490;
+    --hook: #414b5c;
 
     /* Depth */
     --shadow-sm: 0 1px 2px rgba(16, 24, 40, .07);
@@ -589,6 +589,7 @@ a { color: inherit; }
 .m-put { --m: var(--put); }
 .m-patch { --m: var(--patch); }
 .m-delete { --m: var(--delete); }
+/* Neutral on purpose: every hue reads as one of the HTTP methods. */
 .m-hook { --m: var(--hook); }
 
 .badge-deprecated {
