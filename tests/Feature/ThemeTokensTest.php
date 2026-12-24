@@ -4,18 +4,34 @@ declare(strict_types=1);
 use Tsitsishvili\Documentator\Support\Color;
 
 it('keeps every dark token value', function () {
-    expect(themeTokens(':root'))->toMatchArray([
+    expect(themeTokens(':root'))->toEqual([
+        'color-scheme' => 'dark',
         '--bg' => '#11141b', '--bg-2' => '#171b24',
         '--surface' => '#1d222d', '--surface-2' => '#232a36', '--surface-3' => '#2d3543',
         '--border' => 'rgba(230, 236, 247, .09)', '--border-strong' => 'rgba(230, 236, 247, .17)',
+        '--border-control' => 'var(--border-strong)', '--border-control-quiet' => 'var(--border)',
+        '--code-bg' => '#141821',
         '--text' => '#e7ebf3', '--text-2' => '#aab2c2', '--muted' => '#6b7486', '--faint' => '#4a5263',
+        '--faint-text' => 'var(--faint)', '--danger-text' => '#ffb3c0',
         '--blue' => '#6aa3ff', '--blue-soft' => 'rgba(77, 141, 255, .16)',
         '--green' => '#35d3a1', '--green-soft' => 'rgba(47, 212, 163, .16)',
-        '--amber' => '#f5c365', '--violet' => '#b9a6ff',
-        '--get' => '#2fd4a3', '--post' => '#4d8dff', '--query' => '#a77bf3', '--delete' => '#f4527a',
-        '--accent' => '#6aa3ff', '--accent-2' => '#35d3a1', '--on-accent' => '#06251c',
-        '--accent-soft' => 'var(--blue-soft)', '--accent-fg' => 'var(--accent)',
-        'color-scheme' => 'dark',
+        '--amber' => '#f5c365', '--violet' => '#b9a6ff', '--tok-key' => '#82b1ff',
+        '--accent' => '#6aa3ff', '--accent-2' => '#35d3a1',
+        '--accent-soft' => 'var(--blue-soft)', '--accent-2-soft' => 'var(--green-soft)',
+        '--accent-fg' => 'var(--accent)', '--on-accent' => '#06251c',
+        '--grad' => 'linear-gradient(125deg, var(--accent), var(--accent-2))',
+        '--get' => '#2fd4a3', '--post' => '#4d8dff', '--query' => '#a77bf3',
+        '--put' => 'var(--amber)', '--patch' => 'var(--violet)', '--delete' => '#f4527a', '--m' => 'var(--muted)',
+        '--shadow-sm' => '0 1px 2px rgba(0, 0, 0, .36)',
+        '--shadow' => '0 10px 28px -16px rgba(0, 0, 0, .62), 0 1px 5px rgba(0, 0, 0, .28)',
+        '--shadow-lg' => '0 28px 70px -22px rgba(0, 0, 0, .7)',
+        '--lift' => 'inset 0 1px 0 rgba(255, 255, 255, .05)',
+        '--ring' => '0 0 0 3px var(--accent-soft)',
+        '--scrim' => 'rgba(3, 5, 9, .62)',
+        '--glow' => '47, 212, 163', '--sheen' => '255, 255, 255',
+        '--mono' => 'ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace',
+        '--sans' => 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+        '--rail' => '290px', '--console' => '440px', '--topbar' => '58px',
     ]);
 });
 
