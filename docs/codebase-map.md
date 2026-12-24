@@ -234,7 +234,7 @@ Commands are registered in `src/DocumentatorServiceProvider.php`.
 composer test
 composer analyse
 composer lint:test
-node --check resources/ui/app.js resources/ui/core.js resources/ui/snippets.js resources/ui/theme.js resources/ui/overview.js
+ls resources/ui/*.js | xargs -n1 node --check
 npm run test:browser
 ```
 

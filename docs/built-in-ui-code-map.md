@@ -69,7 +69,7 @@ Opening `http://localhost:8123/` returns 404 because the package root does not h
 | `authorize modal`       | Builds and controls the auth token modal.                                                                                               |
 | `health modal`          | Computes and renders documentation quality metrics.                                                                                     |
 | `navigation`            | Filters, groups, virtualizes, and renders the sidebar endpoint list.                                                                    |
-| `documentation surface` | Switches between Overview and endpoint views, and renders endpoint docs: path, summary, params, request body, responses.                |
+| `documentation surface` | Switches between Overview and endpoint views; renders endpoint docs: path, summary, params, request body, responses, headers, examples. |
 | `console`               | Builds the right-side request form, reads form values, handles repeatable fields/files/body JSON, and produces normalized request data. |
 | `clipboard`             | Copy helper used by links, snippets, and responses.                                                                                     |
 | `send`                  | Sends live requests with `fetch`, builds multipart/json bodies, applies same-origin cookie parameters, and renders response or error output. |
@@ -184,7 +184,7 @@ Useful search terms:
 When changing the built-in UI:
 
 ```bash
-node --check resources/ui/app.js resources/ui/core.js resources/ui/snippets.js resources/ui/theme.js resources/ui/overview.js
+ls resources/ui/*.js | xargs -n1 node --check
 ./vendor/bin/pest tests/Feature/DocsUiTest.php
 npm run test:browser
 ```

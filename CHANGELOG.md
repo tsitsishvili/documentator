@@ -25,12 +25,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The default theme is `auto`.** Readers whose operating system is set to light
   now see the light theme after upgrading. Set `DOCUMENTATOR_THEME=dark` to keep
-  the previous dark look.
+  the previous dark look. An app with a published `docs` view keeps the dark
+  theme and has no toggle until the view is re-published.
 - **Published config and views need the new entries.** If you published
   `config/documentator.php`, add `'theme' => env('DOCUMENTATOR_THEME', 'auto')`
   and, for branding, the `brand` array to its `ui` array; until then
-  `DOCUMENTATOR_THEME` has no effect. If you published the views, re-publish or
-  merge `docs.blade.php` to get the light theme, the toggle and branding.
+  `DOCUMENTATOR_THEME` has no effect. If you published the views, merge the new
+  `docs.blade.php` into yours, or run
+  `php artisan vendor:publish --tag=documentator-views --force`, which
+  overwrites your local edits to the published views. Without this you get no
+  light theme, toggle or branding.
 - **No endpoint selected.** The Overview page replaces "Pick an endpoint", and
   the request panel is hidden there.
 - **Topbar.** An active method filter sits next to the endpoint count, and the
@@ -43,7 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   comes back when it receives keyboard focus.
 - **Method filter on narrow screens.** At 820px and below an active method filter
   could not be seen or cleared; its pill now stays in the topbar.
-- **Authorize button on phones.** It no longer shows clipped text.
+- **Authorize button on narrow screens.** At 820px and below it no longer shows
+  clipped text.
 
 ## [3.0.0] - 2026-12-10
 
