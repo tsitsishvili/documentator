@@ -298,6 +298,18 @@ a { color: inherit; }
     cursor: pointer;
 }
 .topbar__health:hover { color: var(--accent-fg); }
+.topbar__theme {
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    color: var(--text-2);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+}
+.topbar__theme:hover { color: var(--accent-fg); }
 .topbar__try {
     display: none;
     font-family: var(--mono);

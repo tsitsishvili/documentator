@@ -400,3 +400,65 @@ test('an accent override recolours actions but not meaning', async ({ page }) =>
   expect(await style('.nav-item .method.m-post', 'color')).toBe('rgb(77, 141, 255)');
   expect(await style('.row__type b', 'color')).toBe('rgb(106, 163, 255)');
 });
+
+test('theme toggle cycles, survives reload, and carries across section paths', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await mount(page, spec(12));
+  const btn = page.locator('#themeBtn');
+  await expect(btn).toHaveAttribute('aria-label', 'Theme: Auto');
+
+  await btn.click();
+  await expect(btn).toHaveAttribute('aria-label', 'Theme: Light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  // A live OS change must not override the reader's pick. The emulation is
+  // already dark, so go through light to make the change to dark a real one.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.evaluate(() => {
+    window.__osWentDark = false;
+    window.matchMedia('(prefers-color-scheme: light)')
+      .addEventListener('change', e => { window.__osWentDark = !e.matches; });
+  });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(() => page.evaluate(() => window.__osWentDark)).toBe(true);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  await page.reload();
+  await expect(page.locator('#themeBtn')).toHaveAttribute('aria-label', 'Theme: Light');
+
+  await mount(page, spec(12), { url: 'http://documentator.test/docs/api' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  await page.locator('#themeBtn').click();
+  await expect(page.locator('#themeBtn')).toHaveAttribute('aria-label', 'Theme: Dark');
+  await page.locator('#themeBtn').click();
+  await expect(page.locator('#themeBtn')).toHaveAttribute('aria-label', 'Theme: Auto');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('theme still works when storage is blocked', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fail = () => { throw new Error('blocked'); };
+    Storage.prototype.getItem = fail;
+    Storage.prototype.setItem = fail;
+  });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await mount(page, spec(12));
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await page.locator('#themeBtn').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('a shell without the theme script loads dark with no toggle', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await mount(page, spec(12), {
+    beforeGoto: () => page.route('**/docs/assets/theme.js*', route => route.fulfill({ status: 404, body: '' })),
+  });
+
+  await expect(page.locator('#themeBtn')).toHaveCount(0);
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(17, 20, 27)');
+  expect(errors).toEqual([]);
+});

@@ -614,6 +614,38 @@ export function start(deps) {
 
     /* ---------- shell ---------- */
 
+    function themeIcon(shapes) {
+        return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" ' +
+            'stroke-linecap="round" aria-hidden="true">' + shapes + '</svg>';
+    }
+
+    var THEME_MODES = {
+        auto: {
+            label: 'Theme: Auto',
+            icon: themeIcon('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
+        },
+        light: {
+            label: 'Theme: Light',
+            icon: themeIcon('<circle cx="12" cy="12" r="4"/>' +
+                '<path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>'),
+        },
+        dark: {
+            label: 'Theme: Dark',
+            icon: themeIcon('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+        },
+    };
+
+    function updateThemeButton() {
+        var btn = document.getElementById('themeBtn');
+        if (!btn) return;
+
+        var mode = window.DocumentatorTheme.preference();
+        btn.dataset.mode = mode;
+        btn.title = THEME_MODES[mode].label;
+        btn.setAttribute('aria-label', THEME_MODES[mode].label);
+        btn.innerHTML = THEME_MODES[mode].icon;
+    }
+
     function renderShell() {
         var info = state.spec.info || {};
         app.dataset.state = 'ready';
@@ -622,6 +654,9 @@ export function start(deps) {
         var version = info.version ? '<span class="topbar__version">v' + esc(info.version) + '</span>' : '';
         var authBtn = hasSecuritySchemes()
             ? '<button class="topbar__auth" id="authBtn" type="button">&#128275; Authorize</button>'
+            : '';
+        var themeBtn = window.DocumentatorTheme
+            ? '<button class="topbar__theme" id="themeBtn" type="button"></button>'
             : '';
         app.appendChild(el(
             '<header class="topbar">' +
@@ -634,6 +669,7 @@ export function start(deps) {
                 '</div>' +
                 '<div class="topbar__actions">' + authBtn +
                     '<button class="topbar__health" id="healthBtn" type="button">Health</button>' +
+                    themeBtn +
                     '<button class="topbar__try" id="topbarTry" type="button" hidden>Try it</button>' +
                     '<a class="topbar__spec" href="' + esc(cfg.specUrl) + '" target="_blank" rel="noopener">openapi.json &#8599;</a>' +
                 '</div>' +
@@ -669,6 +705,7 @@ export function start(deps) {
         restoreConsoleWidth();
         wireShell();
         updateAuthButton();
+        updateThemeButton();
         renderNav('');
         applyHash();
     }
@@ -735,6 +772,10 @@ export function start(deps) {
         document.getElementById('clearRequest').addEventListener('click', clearRequestInputs);
         document.getElementById('topbarTry').addEventListener('click', openConsole);
         document.getElementById('healthBtn').addEventListener('click', openHealth);
+        if (window.DocumentatorTheme) {
+            document.getElementById('themeBtn').addEventListener('click', function () { window.DocumentatorTheme.cycle(); });
+            document.addEventListener('documentator:themechange', updateThemeButton);
+        }
 
         var sidebar = document.getElementById('sidebar');
         var consoleEl = document.getElementById('console');
