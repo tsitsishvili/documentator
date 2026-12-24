@@ -658,21 +658,52 @@ const topbarProblems = page => page.evaluate(() => {
 
   const meta = document.querySelector('.topbar__meta');
   if (meta && shown(meta)) {
-    const box = meta.getBoundingClientRect();
-    const count = meta.querySelector('span').getBoundingClientRect();
-    if (count.right > box.right + 0.5 || count.bottom > box.bottom + 0.5) problems.push('endpoint count clipped');
-    meta.querySelectorAll('.topbar__method').forEach(pill => {
-      const r = pill.getBoundingClientRect();
-      const inRow = r.top < box.bottom && r.bottom > box.top;
-      if (inRow && (r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5)) problems.push('clipped: ' + pill.textContent);
+    // The lead group (count and active filter) is never clipped.
+    meta.querySelectorAll('.topbar__lead > *').forEach(el => {
+      if (!shown(el)) return;
+      const r = el.getBoundingClientRect();
+      const box = meta.getBoundingClientRect();
+      if (r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.right > window.innerWidth + 0.5) {
+        problems.push('lead clipped: ' + el.textContent);
+      }
     });
+    // The other pills are either wholly inside their row or wholly out of it.
+    const row = meta.querySelector('.topbar__pills');
+    const title = document.querySelector('.topbar__title');
+    if (row && shown(row)) {
+      const box = row.getBoundingClientRect();
+      row.querySelectorAll('.topbar__method').forEach(pill => {
+        const r = pill.getBoundingClientRect();
+        if (r.top >= box.bottom || r.bottom <= box.top) return;
+        if (r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5) {
+          problems.push('clipped: ' + pill.textContent);
+        } else if (title.scrollWidth > title.clientWidth && !pill.matches(':focus-visible')) {
+          problems.push('title truncated while a pill shows: ' + pill.textContent);
+        }
+      });
+    }
   }
 
   const actions = document.querySelector('.topbar__actions').getBoundingClientRect();
   if (actions.right > window.innerWidth + 0.5) problems.push('actions overflow the viewport');
-  if (document.querySelector('.topbar__brand').getBoundingClientRect().width < 100) problems.push('brand squeezed');
+
+  const brand = document.querySelector('.topbar__brand');
+  if (shown(brand)) {
+    const box = brand.getBoundingClientRect();
+    const mark = [...brand.querySelectorAll('b, .topbar__logo')].find(shown);
+    const r = mark.getBoundingClientRect();
+    if (r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.right > window.innerWidth + 0.5) problems.push('mark clipped');
+  }
 
   return problems;
+});
+
+// Whether a pill (or the count) lies fully inside the part of the row that can show it.
+const insideRow = locator => locator.evaluate(el => {
+  const box = (el.closest('.topbar__pills') || el.closest('.topbar__meta')).getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  return r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5
+    && r.right <= window.innerWidth + 0.5;
 });
 
 const longTitleSpec = () => {
@@ -686,6 +717,11 @@ for (const width of [390, 700, 821, 1024, 1180, 1211, 1280, 1440]) {
     await page.setViewportSize({ width, height: 860 });
     await mount(page, longTitleSpec());
     expect(await topbarProblems(page)).toEqual([]);
+    if (width === 1440) {
+      const pills = page.locator('.topbar__method');
+      await expect(pills).toHaveCount(5);
+      for (const pill of await pills.all()) expect(await insideRow(pill)).toBe(true);
+    }
 
     if (width > 820) {
       await page.locator('.nav-item').first().click();
@@ -711,7 +747,7 @@ test('the active method filter stays reachable on a narrow window', async ({ pag
   await expect(page.locator('.topbar__method.is-active')).toHaveCount(0);
 });
 
-for (const width of [320, 390, 821]) {
+for (const width of [320, 375, 390, 821]) {
   test(`an active method filter fits the topbar at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });
     await page.addInitScript(() => localStorage.setItem('documentator:/docs:method', 'delete'));
@@ -731,10 +767,13 @@ test('a long title is ellipsized and a short one leaves no gap', async ({ page }
   const short = overviewSpec();
   short.info.title = 'API';
   await mount(page, short);
-
-  await expect(page.locator('.topbar__brand')).toHaveCSS('text-overflow', 'ellipsis');
-  await expect(page.locator('.topbar__brand')).toHaveCSS('display', 'block');
   expect((await page.locator('.topbar__brand').boundingBox()).width).toBeLessThan(100);
+
+  await page.goto('about:blank');
+  await mount(page, longTitleSpec(), { hash: '#get-api-orders' });
+  const title = page.locator('.topbar__title');
+  await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+  expect(await title.evaluate(el => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
 });
 
 test('Authorize shows only its lock at phone widths', async ({ page }) => {
@@ -794,19 +833,12 @@ for (const [state, hash] of [['overview', ''], ['an endpoint', '#get-api-orders'
     await mount(page, openapi, { hash });
 
     const pills = page.locator('.topbar__method');
-    // Whether the pill (or count) lies fully inside the visible row, and how far the row has scrolled.
-    const inRow = locator => locator.evaluate(el => {
-      const meta = el.closest('.topbar__meta');
-      const box = meta.getBoundingClientRect();
-      const r = el.getBoundingClientRect();
-      return r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5;
-    });
-    const count = page.locator('.topbar__meta > span:first-child');
+    const count = page.locator('.topbar__lead > span:first-child');
     const positions = () => pills.evaluateAll(all => all.map(el => [el.offsetLeft, el.offsetTop]));
 
     const total = await pills.count();
     let dropped = 0;
-    for (let i = 0; i < total; i += 1) if (!await inRow(pills.nth(i))) dropped += 1;
+    for (let i = 0; i < total; i += 1) if (!await insideRow(pills.nth(i))) dropped += 1;
     expect(dropped).toBeGreaterThan(0);
     const before = await positions();
 
@@ -816,8 +848,8 @@ for (const [state, hash] of [['overview', ''], ['an endpoint', '#get-api-orders'
         await page.keyboard.press('Tab');
       }
       await expect(pill).toBeFocused();
-      expect(await inRow(pill), `pill ${i} is visible`).toBe(true);
-      expect(await inRow(count), `count is visible on pill ${i}`).toBe(true);
+      expect(await insideRow(pill), `pill ${i} is visible`).toBe(true);
+      expect(await insideRow(count), `count is visible on pill ${i}`).toBe(true);
       expect(await page.locator('.topbar__meta').evaluate(el => [el.scrollLeft, el.scrollTop])).toEqual([0, 0]);
       expect(await topbarProblems(page)).toEqual([]);
     }
@@ -827,9 +859,87 @@ for (const [state, hash] of [['overview', ''], ['an endpoint', '#get-api-orders'
     expect(await positions()).toEqual(before);
 
     await page.keyboard.press('Shift+Tab');
-    const last = pills.nth(total - 1);
-    await expect(last).toBeFocused();
+    await expect(pills.nth(total - 1)).toBeFocused();
+    // By method, because activating a pill moves it to the front of the row.
+    const method = await pills.nth(total - 1).getAttribute('data-method-filter');
+    const last = page.locator(`[data-method-filter="${method}"]`);
     await page.keyboard.press('Enter');
     await expect(last).toHaveClass(/is-active/);
   });
 }
+
+for (const width of [700, 821, 1024]) {
+  test(`the active filter stays visible on a large API at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await page.addInitScript(() => localStorage.setItem('documentator:/docs:method', 'delete'));
+    // A long title and an Authorize button, so the row is as squeezed as it gets.
+    const large = spec(1200);
+    large.info.title = 'Acme Storefront Platform API';
+    large.components = { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } };
+
+    for (const hash of ['', '#get-api-items-5']) {
+      await page.goto('about:blank');
+      await mount(page, large, { hash });
+      if (hash) await expect(page.locator('.layout')).toHaveAttribute('data-view', 'endpoint');
+
+      const active = page.locator('.topbar__method.is-active');
+      await expect(active).toBeVisible();
+      expect(await insideRow(active)).toBe(true);
+      expect(await topbarProblems(page)).toEqual([]);
+      const mark = await page.locator('.topbar__brand b').boundingBox();
+      const brand = await page.locator('.topbar__brand').boundingBox();
+      expect(mark.x).toBeGreaterThanOrEqual(0);
+      expect(mark.x + mark.width).toBeLessThanOrEqual(Math.min(width, brand.x + brand.width) + 0.5);
+    }
+  });
+}
+
+test('keyboard focus does not displace the active filter', async ({ page }) => {
+  await page.setViewportSize({ width: 821, height: 860 });
+  await page.addInitScript(() => localStorage.setItem('documentator:/docs:method', 'delete'));
+  const openapi = longTitleSpec();
+  for (const method of ['query', 'head', 'options']) openapi.paths['/api/users'][method] = op('Users', `${method} users`);
+  await mount(page, openapi, { hash: '#get-api-orders' });
+
+  const other = page.locator('[data-method-filter="options"]');
+  expect(await insideRow(other)).toBe(false);
+  for (let presses = 0; presses < 12 && !await other.evaluate(el => el === document.activeElement); presses += 1) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(other).toBeFocused();
+  expect(await insideRow(other)).toBe(true);
+  expect(await insideRow(page.locator('.topbar__method.is-active'))).toBe(true);
+  expect(await insideRow(page.locator('.topbar__lead > span:first-child, .topbar__meta > span:first-child').first())).toBe(true);
+});
+
+for (const [width, filter] of [[390, null], [390, 'delete'], [320, null]]) {
+  test(`a wide logo is not clipped at ${width}px${filter ? ' with a filter' : ''}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    if (filter) await page.addInitScript(method => localStorage.setItem('documentator:/docs:method', method), filter);
+    await page.route('**/brand/wide.svg', route => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="40"><rect width="400" height="40" fill="#888"/></svg>',
+    }));
+    await mount(page, longTitleSpec(), { config: { logo: '/brand/wide.svg' }, hash: '#get-api-orders' });
+
+    const logo = page.locator('.topbar__logo:visible');
+    await expect.poll(() => logo.evaluate(el => el.naturalWidth)).toBe(400);
+    const image = await logo.boundingBox();
+    const brand = await page.locator('.topbar__brand').boundingBox();
+    expect(image.x + image.width).toBeLessThanOrEqual(brand.x + brand.width + 0.5);
+    expect(image.width).toBeGreaterThanOrEqual(24);
+    expect(await topbarProblems(page)).toEqual([]);
+  });
+}
+
+test('the widest filter label keeps the actions on a 375px screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.addInitScript(() => localStorage.setItem('documentator:/docs:method', 'options'));
+  const openapi = longTitleSpec();
+  for (let i = 0; i < 200; i += 1) openapi.paths[`/api/extra/${i}`] = { options: op('Users', `Extra ${i}`) };
+  await mount(page, openapi, { hash: '#get-api-orders' });
+
+  await expect(page.locator('.topbar__method.is-active')).toHaveText('OPTIONS 200');
+  expect(await insideRow(page.locator('.topbar__method.is-active'))).toBe(true);
+  expect(await topbarProblems(page)).toEqual([]);
+});

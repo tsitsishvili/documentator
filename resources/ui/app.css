@@ -204,23 +204,25 @@ a { color: inherit; }
     cursor: pointer;
     color: var(--text);
 }
-/* A block, so a long title can ellipsize. It takes up to 120px before anything else
-   and never shrinks below that, yet a shorter title takes only what it needs. */
+/* The mark keeps its column and the title takes what is left, so the title gives way first. */
 .topbar__brand {
-    display: block;
-    flex: 100000 0 120px;
-    max-width: max-content;
-    min-width: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
     font-family: var(--mono);
     font-weight: 600;
     font-size: 14.5px;
     color: var(--text);
     white-space: nowrap;
+    overflow: clip;
+}
+/* A logo may scale down on a phone, to no less than 24px beside its margin. */
+.topbar__brand:has(.topbar__logo) { grid-template-columns: minmax(34px, max-content) minmax(0, 1fr); }
+.topbar__title {
     overflow: hidden;
     text-overflow: ellipsis;
 }
 .topbar__brand b {
-    display: inline-block;
     background: var(--grad);
     color: var(--on-accent);
     font-weight: 800;
@@ -230,8 +232,8 @@ a { color: inherit; }
     box-shadow: 0 0 22px -6px rgba(var(--glow), .5);
 }
 .topbar__logo {
-    display: inline-block;
-    vertical-align: middle;
+    justify-self: stretch;
+    min-width: 0;
     height: 24px;
     width: auto;
     max-width: 180px;
@@ -241,7 +243,7 @@ a { color: inherit; }
 /* One logo per theme; the dark one also covers a page with no data-theme. */
 .topbar__logo--light,
 [data-theme="light"] .topbar__logo--dark { display: none; }
-[data-theme="light"] .topbar__logo--light { display: inline-block; }
+[data-theme="light"] .topbar__logo--light { display: block; }
 .topbar__version, .topbar__count {
     flex: none;
     white-space: nowrap;
@@ -252,34 +254,50 @@ a { color: inherit; }
     border-radius: 100px;
     padding: 3px 10px;
 }
+/* Takes only the room the brand leaves. Its own minimum is the lead group. */
+.topbar__meta {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+}
+.topbar__lead {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    line-height: 20px;
+}
 /* The part that gives way: one row tall, so a pill that does not fit wraps out of sight
    instead of being cut. Clipped rather than hidden, so focusing that pill cannot scroll
    the row. The padding leaves room for the focus outline. */
-.topbar__meta {
+.topbar__pills {
     display: flex;
     flex: 1 1 0;
     flex-wrap: wrap;
     align-content: flex-start;
     align-items: center;
     gap: 10px 6px;
+    width: 0;
+    min-width: 0;
     height: 28px;
     margin: 0 -4px;
     padding: 4px;
-    min-width: min-content;
-    color: var(--muted);
-    font-family: var(--mono);
-    font-size: 11px;
     overflow: clip;
 }
-/* Room for the count and one pill side by side: the active filter, or the focused one,
-   which may be the widest label. */
-.topbar__meta:has(.is-active) { min-width: 184px; }
-.topbar__meta:has(:focus-visible) { min-width: 192px; }
-.topbar__meta > span:first-child {
-    order: -3;
-    white-space: nowrap;
-    line-height: 20px;
+/* Holds the start of the row, so even the first pill can wrap out of it. */
+.topbar__pills::before {
+    content: "";
+    order: -1;
+    height: 20px;
+    margin-right: -6px;
 }
+/* While a pill has keyboard focus, the row is at least as wide as its widest pill. */
+.topbar__pills:has(:focus-visible) { width: auto; min-width: min-content; }
 .topbar__method {
     flex: none;
     font-family: var(--mono);
@@ -293,9 +311,8 @@ a { color: inherit; }
     padding: 2px 7px;
     cursor: pointer;
 }
-.topbar__method.is-active { order: -1; }
-/* Keyboard focus brings a dropped pill into the row, ahead of the active one. */
-.topbar__method:focus-visible { order: -2; }
+/* Keyboard focus brings a dropped pill into the row. */
+.topbar__pills > .topbar__method:focus-visible { order: -1; }
 .topbar__method:hover,
 .topbar__method.is-active {
     color: var(--text);
@@ -1438,10 +1455,10 @@ body.is-resizing-console {
 @media (max-width: 820px) {
     .topbar__menu { display: block; }
     /* Only the active method filter stays, so it can still be cleared. */
-    .topbar__meta,
-    .topbar__meta:has(.is-active, :focus-visible) { flex: none; min-width: 0; }
+    .topbar__meta { flex: none; }
     .topbar__meta:not(:has(.is-active)),
-    .topbar__meta > :not(.topbar__method.is-active) { display: none; }
+    .topbar__lead > span:first-child,
+    .topbar__pills { display: none; }
     .topbar__actions { gap: 10px; }
     .topbar__logo { max-width: 96px; }
     .topbar__health { display: none; }
@@ -1484,14 +1501,15 @@ body.is-resizing-console {
 @media (max-width: 520px) {
     .topbar { gap: 8px; padding: 0 12px; }
     .topbar__version { display: none; }
-    /* With a filter pill to fit, the title gives up its floor. */
-    .topbar:has(.topbar__method.is-active) .topbar__brand { flex-shrink: 1; }
 }
 
-/* The narrowest phones: keeping the actions on screen matters more than the title. */
-@media (max-width: 359px) {
-    .topbar__brand { flex-shrink: 1; }
-    /* With a filter pill too, only a sliver of the title would be left. */
+/* A filter pill has to fit beside the actions on a small phone. */
+@media (max-width: 389px) {
+    .topbar:has(.topbar__method.is-active) { gap: 6px; padding: 0 8px; }
+}
+
+/* Narrower still, even the mark does not fit beside them, so it steps aside. */
+@media (max-width: 374px) {
     .topbar:has(.topbar__method.is-active) .topbar__brand { display: none; }
 }
 

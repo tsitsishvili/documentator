@@ -248,18 +248,6 @@ export function start(deps) {
         return null;
     }
 
-    function methodStats() {
-        var counts = {};
-        state.operations.forEach(function (entry) {
-            counts[entry.method] = (counts[entry.method] || 0) + 1;
-        });
-        return METHODS.filter(function (method) { return counts[method]; }).map(function (method) {
-            var active = state.methodFilter === method ? ' is-active' : '';
-            return '<button class="topbar__method m-' + method + active + '" type="button" data-method-filter="' + method +
-                '" aria-pressed="' + (state.methodFilter === method ? 'true' : 'false') + '">' + method.toUpperCase() + ' ' + counts[method] + '</button>';
-        }).join('');
-    }
-
     function renderMethodStats() {
         var mount = document.getElementById('methodStats');
         if (!mount) return;
@@ -269,8 +257,10 @@ export function start(deps) {
             counts[entry.method] = (counts[entry.method] || 0) + 1;
         });
 
-        mount.textContent = '';
-        mount.appendChild(tag('span', null, plural(state.operations.length, 'endpoint', 'endpoints')));
+        // The count and the active filter lead the row and are never cut; the other pills give way.
+        var lead = tag('span', 'topbar__lead');
+        var pills = tag('span', 'topbar__pills');
+        lead.appendChild(tag('span', null, plural(state.operations.length, 'endpoint', 'endpoints')));
         METHODS.forEach(function (method) {
             if (!counts[method]) return;
             var active = state.methodFilter === method;
@@ -278,8 +268,12 @@ export function start(deps) {
             btn.type = 'button';
             btn.dataset.methodFilter = method;
             btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-            mount.appendChild(btn);
+            (active ? lead : pills).appendChild(btn);
         });
+
+        mount.textContent = '';
+        mount.appendChild(lead);
+        mount.appendChild(pills);
     }
 
     function isConsoleDocked() {
@@ -671,12 +665,9 @@ export function start(deps) {
         app.appendChild(el(
             '<header class="topbar">' +
                 '<button class="topbar__menu" id="menuBtn" aria-label="Toggle navigation">&#9776;</button>' +
-                '<div class="topbar__brand">' + mark + esc(info.title || cfg.title || 'API') + '</div>' +
+                '<div class="topbar__brand">' + mark + '<span class="topbar__title">' + esc(info.title || cfg.title || 'API') + '</span></div>' +
                 version +
-                '<div class="topbar__meta" id="methodStats" aria-label="API overview">' +
-                    '<span>' + esc(plural(state.operations.length, 'endpoint', 'endpoints')) + '</span>' +
-                    methodStats() +
-                '</div>' +
+                '<div class="topbar__meta" id="methodStats" aria-label="API overview"></div>' +
                 '<div class="topbar__actions">' + authBtn +
                     '<button class="topbar__health" id="healthBtn" type="button">Health</button>' +
                     themeBtn +
@@ -712,6 +703,7 @@ export function start(deps) {
         if (hasSecuritySchemes()) app.appendChild(el(authModalHtml()));
         app.appendChild(el(healthModalHtml()));
 
+        renderMethodStats();
         restoreConsoleWidth();
         wireShell();
         updateAuthButton();

@@ -80,7 +80,7 @@ Opening `http://localhost:8123/` returns 404 because the package root does not h
 | Endpoint list building                | `resources/ui/core.js`, `buildOperations`, `groupsFor`, `compareGroups`                              |
 | Sidebar virtualization                | `resources/ui/core.js`, `navigation` section                                                         |
 | Search/filter behavior                | `resources/ui/core.js`, `wireShell`, `renderNav`, `groupsFor`                                        |
-| Topbar method counters                | `resources/ui/core.js`, `methodStats` and `wireShell`                                                |
+| Topbar method counters                | `resources/ui/core.js`, `renderMethodStats` and `wireShell`                                          |
 | Section dropdown behavior             | `resources/ui/core.js`, `sectionFilterHtml` and `wireShell`                                          |
 | Endpoint docs page                    | `resources/ui/core.js`, `renderDoc`, `rowsFromSchema`, `schemaSection`                               |
 | Parameter/schema table rows           | `resources/ui/core.js`, `rowsFromSchema`                                                             |
