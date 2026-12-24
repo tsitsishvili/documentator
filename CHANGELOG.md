@@ -55,7 +55,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   carries only the webhooks declared on that section's endpoints, and webhook
   operations gain `x-documentator-section`. Generated specs change for apps that
   use sections with webhooks, so re-run `documentator:export` before
-  `documentator:check --against`. Apps without sections are unaffected.
+  `documentator:check --against`. Apps without sections are unaffected. A webhook
+  declared in more than one section, or on an endpoint outside every section,
+  appears in all of them.
 
 ## [3.0.0] - 2026-12-10
 

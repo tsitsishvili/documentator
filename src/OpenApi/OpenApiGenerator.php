@@ -42,6 +42,7 @@ final class OpenApiGenerator
 
         $paths = [];
         $webhooks = [];
+        $webhookSections = [];
         $tags = [];
         $globalScheme = $this->defaultSecurityScheme();
 
@@ -59,7 +60,15 @@ final class OpenApiGenerator
             }
 
             foreach ($endpoint->webhooks as $webhook) {
-                $webhooks[$webhook->name] = $this->webhook($webhook, $this->sectionFor($endpoint));
+                $section = $this->sectionFor($endpoint);
+
+                // A name declared in differing sections gets no marker, so none of them loses it.
+                if (array_key_exists($webhook->name, $webhookSections) && $webhookSections[$webhook->name] !== $section) {
+                    $section = null;
+                }
+
+                $webhookSections[$webhook->name] = $section;
+                $webhooks[$webhook->name] = $this->webhook($webhook, $section);
             }
         }
 

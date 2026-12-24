@@ -46,6 +46,15 @@ class EventContractsController
     }
 }
 
+class SharedWebhookController
+{
+    #[Webhook(name: 'shared.event', type: 'array{id: int}', summary: 'Shared event')]
+    public function first(): void {}
+
+    #[Webhook(name: 'shared.event', type: 'array{id: int}', summary: 'Shared event')]
+    public function second(): void {}
+}
+
 it('emits explicit callbacks, top-level webhooks, and streaming item schemas', function () {
     Route::get('api/events/stream', [EventContractsController::class, 'stream']);
 
@@ -149,4 +158,32 @@ it('keeps a webhook without a section marker in every section', function () {
 
     expect($sections->filter($spec, 'api')['webhooks'])->toHaveKey('legacy.event')
         ->and($sections->filter($spec, 'app')['webhooks'])->toHaveKey('legacy.event');
+});
+
+it('keeps a webhook declared in two sections in both of them', function () {
+    config([
+        'documentator.routes.match' => ['api/*', 'app/*'],
+        'documentator.grouping.sections' => ['api' => 'API', 'app' => 'App'],
+    ]);
+    Route::post('api/first', [SharedWebhookController::class, 'first']);
+    Route::post('app/second', [SharedWebhookController::class, 'second']);
+
+    $spec = app(Documentator::class)->toOpenApi();
+    $sections = app(OpenApiSections::class);
+
+    expect($spec['webhooks']['shared.event']['post'])->not->toHaveKey('x-documentator-section')
+        ->and($sections->filter($spec, 'api')['webhooks'])->toHaveKey('shared.event')
+        ->and($sections->filter($spec, 'app')['webhooks'])->toHaveKey('shared.event')
+        ->and(OpenApiValidator::validate($spec))->toBe([]);
+});
+
+it('keeps the section marker when one section declares a webhook twice', function () {
+    config(['documentator.grouping.sections' => ['api' => 'API', 'app' => 'App']]);
+    Route::post('api/first', [SharedWebhookController::class, 'first']);
+    Route::post('api/second', [SharedWebhookController::class, 'second']);
+
+    $spec = app(Documentator::class)->toOpenApi();
+
+    expect($spec['webhooks']['shared.event']['post']['x-documentator-section'])->toBe('API')
+        ->and(app(OpenApiSections::class)->filter($spec, 'app'))->not->toHaveKey('webhooks');
 });
