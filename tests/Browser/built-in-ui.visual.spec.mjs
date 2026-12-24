@@ -636,3 +636,152 @@ test('overview Authorize button hovers in the accent colour', async ({ page }) =
   await expect(button).toHaveCSS('border-top-color', accent);
   await expect(button).toHaveCSS('color', accent);
 });
+
+const topbarProblems = page => page.evaluate(() => {
+  const problems = [];
+  // A control wraps when any single text node inside it spans more than one line.
+  const wraps = el => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const tops = new Set([...range.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top)));
+      if (tops.size > 1) return true;
+    }
+    return false;
+  };
+  const shown = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+
+  document.querySelectorAll('.topbar__actions > *, .topbar__brand, .topbar__version').forEach(el => {
+    if (shown(el) && wraps(el)) problems.push('wraps: ' + (el.id || el.className));
+  });
+
+  const meta = document.querySelector('.topbar__meta');
+  if (meta && shown(meta)) {
+    const box = meta.getBoundingClientRect();
+    const count = meta.querySelector('span').getBoundingClientRect();
+    if (count.right > box.right + 0.5 || count.bottom > box.bottom + 0.5) problems.push('endpoint count clipped');
+    meta.querySelectorAll('.topbar__method').forEach(pill => {
+      const r = pill.getBoundingClientRect();
+      const inRow = r.top < box.bottom && r.bottom > box.top;
+      if (inRow && (r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5)) problems.push('clipped: ' + pill.textContent);
+    });
+  }
+
+  const actions = document.querySelector('.topbar__actions').getBoundingClientRect();
+  if (actions.right > window.innerWidth + 0.5) problems.push('actions overflow the viewport');
+  if (document.querySelector('.topbar__brand').getBoundingClientRect().width < 100) problems.push('brand squeezed');
+
+  return problems;
+});
+
+const longTitleSpec = () => {
+  const wide = overviewSpec();
+  wide.info.title = 'Acme Storefront Platform API';
+  return wide;
+};
+
+for (const width of [390, 700, 821, 1024, 1180, 1211, 1280, 1440]) {
+  test(`topbar holds one line at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await mount(page, longTitleSpec());
+    expect(await topbarProblems(page)).toEqual([]);
+
+    if (width > 820) {
+      await page.locator('.nav-item').first().click();
+    } else {
+      // The sidebar is off-canvas here, so open the endpoint from its hash.
+      await page.goto('about:blank');
+      await mount(page, longTitleSpec(), { hash: '#get-api-orders' });
+      await expect(page.locator('#topbarTry')).toBeVisible();
+    }
+    expect(await topbarProblems(page)).toEqual([]);
+  });
+}
+
+test('the active method filter stays reachable on a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 860 });
+  await page.addInitScript(() => localStorage.setItem('documentator:/docs:method', 'delete'));
+  await mount(page, overviewSpec());
+
+  const active = page.locator('.topbar__method.is-active');
+  await expect(active).toBeVisible();
+  await expect(page.locator('.topbar__method:visible')).toHaveCount(1);
+  await active.click();
+  await expect(page.locator('.topbar__method.is-active')).toHaveCount(0);
+});
+
+for (const width of [320, 390, 821]) {
+  test(`an active method filter fits the topbar at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await page.addInitScript(() => localStorage.setItem('documentator:/docs:method', 'delete'));
+    await mount(page, longTitleSpec(), { hash: '#get-api-orders' });
+
+    const meta = await page.locator('.topbar__meta').boundingBox();
+    const pill = await page.locator('.topbar__method.is-active').boundingBox();
+    expect(pill.x + pill.width).toBeLessThanOrEqual(meta.x + meta.width + 0.5);
+    expect(pill.y + pill.height).toBeLessThanOrEqual(meta.y + meta.height + 0.5);
+    const actions = await page.locator('.topbar__actions').boundingBox();
+    expect(actions.x + actions.width).toBeLessThanOrEqual(width + 0.5);
+  });
+}
+
+test('a long title is ellipsized and a short one leaves no gap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const short = overviewSpec();
+  short.info.title = 'API';
+  await mount(page, short);
+
+  await expect(page.locator('.topbar__brand')).toHaveCSS('text-overflow', 'ellipsis');
+  await expect(page.locator('.topbar__brand')).toHaveCSS('display', 'block');
+  expect((await page.locator('.topbar__brand').boundingBox()).width).toBeLessThan(100);
+});
+
+test('Authorize shows only its lock at phone widths', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page, overviewSpec());
+
+  const button = page.locator('#authBtn');
+  await expect(button.locator('.topbar__auth-icon')).toBeVisible();
+  await expect(button.locator('.topbar__auth-label')).toBeHidden();
+  expect(await button.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(button).toHaveAccessibleName(/Authorize/);
+
+  await button.click();
+  await page.locator('#authModal [data-auth-scheme]').fill('token');
+  await page.locator('#authModal .btn-primary').click();
+  await expect(button).toHaveAccessibleName('Authorized');
+  await expect(button.locator('.topbar__auth-label')).toBeHidden();
+
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await expect(button.locator('.topbar__auth-label')).toHaveText('Authorized');
+  await expect(button.locator('.topbar__auth-label')).toBeVisible();
+});
+
+test('theme toggle is a touch target at phone widths', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page, overviewSpec());
+
+  const box = await page.locator('#themeBtn').boundingBox();
+  expect(box.width).toBeGreaterThanOrEqual(38);
+  expect(box.height).toBeGreaterThanOrEqual(38);
+});
+
+for (const [width, cap] of [[1440, 180], [390, 96]]) {
+  test(`a wide logo is capped at ${cap}px on a ${width}px window`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await page.route('**/brand/wide.svg', route => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="40"><rect width="400" height="40" fill="#888"/></svg>',
+    }));
+    await mount(page, longTitleSpec(), { config: { logo: '/brand/wide.svg' }, hash: '#get-api-orders' });
+
+    const logo = page.locator('.topbar__logo:visible');
+    await expect(logo).toHaveCount(1);
+    await expect.poll(() => logo.evaluate(el => el.naturalWidth)).toBe(400);
+    expect((await logo.boundingBox()).width).toBeLessThanOrEqual(cap);
+    await expect(logo).toHaveCSS('object-fit', 'contain');
+    const actions = await page.locator('.topbar__actions').boundingBox();
+    expect(actions.x + actions.width).toBeLessThanOrEqual(width + 0.5);
+  });
+}

@@ -659,7 +659,7 @@ export function start(deps) {
 
         var version = info.version ? '<span class="topbar__version">v' + esc(info.version) + '</span>' : '';
         var authBtn = hasSecuritySchemes()
-            ? '<button class="topbar__auth" id="authBtn" type="button">&#128275; Authorize</button>'
+            ? '<button class="topbar__auth" id="authBtn" type="button"></button>'
             : '';
         var themeBtn = window.DocumentatorTheme
             ? '<button class="topbar__theme" id="themeBtn" type="button"></button>'
@@ -1015,7 +1015,11 @@ export function start(deps) {
         if (!btn) return;
         var on = anyAuthorized();
         btn.classList.toggle('is-on', on);
-        btn.textContent = on ? '\uD83D\uDD12 Authorized' : '\uD83D\uDD13 Authorize';
+        var label = on ? 'Authorized' : 'Authorize';
+        // Narrow windows hide the label, so the name cannot come from the content.
+        btn.setAttribute('aria-label', label);
+        btn.innerHTML = '<span class="topbar__auth-icon" aria-hidden="true">' + (on ? '\uD83D\uDD12' : '\uD83D\uDD13') + '</span>' +
+            '<span class="topbar__auth-label">' + label + '</span>';
     }
 
     /* ---------- health modal ---------- */
