@@ -5,6 +5,16 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const appUrl = 'http://documentator.test/docs';
+const UI_FILES = {
+  'app.css': 'text/css',
+  'app.js': 'text/javascript',
+  'core.js': 'text/javascript',
+  'snippets.js': 'text/javascript',
+  'theme.js': 'text/javascript',
+};
+
+// The existing tests were written against the dark theme.
+test.use({ colorScheme: 'dark' });
 
 function spec(count = 650) {
   const methods = ['get', 'post', 'put', 'patch', 'delete'];
@@ -157,42 +167,34 @@ function querySpec() {
   };
 }
 
-async function mount(page, openapi = spec()) {
-  const [css, js, core, snippets] = await Promise.all([
-    readFile(resolve(root, 'resources/ui/app.css'), 'utf8'),
-    readFile(resolve(root, 'resources/ui/app.js'), 'utf8'),
-    readFile(resolve(root, 'resources/ui/core.js'), 'utf8'),
-    readFile(resolve(root, 'resources/ui/snippets.js'), 'utf8'),
-  ]);
+async function mount(page, openapi = spec(), options = {}) {
+  const {
+    url = appUrl,
+    hash = '',
+    themeDefault = 'auto',
+    headHtml = '',
+    config = {},
+    beforeGoto,
+  } = options;
 
   await page.route('http://documentator.test/docs/openapi.json', route => route.fulfill({
     contentType: 'application/json',
     body: JSON.stringify(openapi),
   }));
-  await page.route('http://documentator.test/docs/assets/app.css', route => route.fulfill({
-    contentType: 'text/css',
-    body: css,
-  }));
-  await page.route('http://documentator.test/docs/assets/app.js', route => route.fulfill({
-    contentType: 'text/javascript',
-    body: js,
-  }));
-  await page.route('http://documentator.test/docs/assets/core.js*', route => route.fulfill({
-    contentType: 'text/javascript',
-    body: core,
-  }));
-  await page.route('http://documentator.test/docs/assets/snippets.js*', route => route.fulfill({
-    contentType: 'text/javascript',
-    body: snippets,
-  }));
-  await page.route(appUrl, route => route.fulfill({
+  for (const [name, contentType] of Object.entries(UI_FILES)) {
+    const body = await readFile(resolve(root, 'resources/ui', name), 'utf8');
+    await page.route(`**/docs/assets/${name}*`, route => route.fulfill({ contentType, body }));
+  }
+  await page.route(url, route => route.fulfill({
     contentType: 'text/html',
     body: `<!doctype html>
-      <html lang="en">
+      <html lang="en" data-theme-default="${themeDefault}">
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <script src="/docs/assets/theme.js"></script>
         <link rel="stylesheet" href="/docs/assets/app.css">
+        ${headHtml}
       </head>
       <body>
         <div id="app" data-state="booting">
@@ -202,7 +204,8 @@ async function mount(page, openapi = spec()) {
           window.__DOCUMENTATOR__ = {
             specUrl: '/docs/openapi.json',
             title: 'Visual API',
-            authStorage: 'memory'
+            authStorage: 'memory',
+            ...${JSON.stringify(config)}
           };
         </script>
         <script type="module" src="/docs/assets/app.js"></script>
@@ -210,9 +213,34 @@ async function mount(page, openapi = spec()) {
       </html>`,
   }));
 
-  await page.goto(appUrl);
+  await beforeGoto?.();
+  await page.goto(url + hash);
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
 }
+
+test('theme follows the OS until the reader picks one', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await mount(page, spec(12));
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('configured default and stored choice beat the OS; a bad stored value is ignored', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await mount(page, spec(12), { themeDefault: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await page.evaluate(() => localStorage.setItem('documentator:theme', 'light'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  await page.evaluate(() => localStorage.setItem('documentator:theme', 'purple'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(() => window.DocumentatorTheme.preference())).toBe('dark');
+});
 
 test('desktop sidebar stays virtualized with hundreds of endpoints', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });

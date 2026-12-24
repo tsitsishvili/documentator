@@ -53,7 +53,16 @@ final class DocsController
             'authStorage' => config('documentator.ui.auth_storage', 'memory'),
             'cssUrl' => $this->assetUrl('app.css'),
             'jsUrl' => $this->assetUrl('app.js'),
+            'theme' => $this->theme(),
+            'themeJsUrl' => $this->assetUrl('theme.js'),
         ]);
+    }
+
+    private function theme(): string
+    {
+        $theme = config('documentator.ui.theme');
+
+        return in_array($theme, ['auto', 'light', 'dark'], true) ? $theme : 'auto';
     }
 
     /**

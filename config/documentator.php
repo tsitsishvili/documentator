@@ -89,6 +89,8 @@ return [
     | this package with no external assets. "scalar" embeds the Scalar bundle
     | instead (`assets` is the pinned, overridable Scalar URL — self-host it to
     | apply Subresource Integrity / a Content-Security-Policy).
+    | `theme` is the built-in explorer's default until a reader picks their own;
+    | "auto" follows the OS color scheme.
     |
     */
 
@@ -96,6 +98,7 @@ return [
         'driver' => env('DOCUMENTATOR_UI', 'documentator'),
         'assets' => env('DOCUMENTATOR_UI_ASSETS', 'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.25.0/dist/browser/standalone.min.js'),
         'auth_storage' => env('DOCUMENTATOR_AUTH_STORAGE', 'memory'), // memory, session, local
+        'theme' => env('DOCUMENTATOR_THEME', 'auto'), // auto, light, dark
     ],
 
     /*

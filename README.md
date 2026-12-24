@@ -463,6 +463,7 @@ Key options in `config/documentator.php`:
 - `global_path_parameters` — reusable metadata for placeholders shared across many routes.
 - `ui.driver` — `documentator` (built-in explorer, default) or `scalar`.
 - `ui.auth_storage` — where the explorer keeps auth tokens: `memory` (default), `session`, or `local`.
+- `ui.theme` — the built-in explorer's default theme: `auto` (default, follows the OS), `light`, or `dark`. Set with `DOCUMENTATOR_THEME`.
 - `ui.assets` — Scalar bundle URL when `ui.driver = scalar` (pinned; self-host for SRI/CSP).
 - `cache` — pre-generated spec file.
 - `extensions.strategies` / `extensions.openapi_transformers` — register custom extraction strategies (resolved from the container, inserted just before attribute overrides) and transformers that receive the generated spec array and may return a modified one. See [CONTRIBUTING.md](CONTRIBUTING.md).

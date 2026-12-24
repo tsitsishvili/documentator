@@ -159,3 +159,22 @@ it('passes the request to the auth gate', function () {
     $this->get('/docs')->assertForbidden();
     $this->get('/docs?token=secret')->assertOk();
 });
+
+it('loads the theme script before the stylesheet with the default theme', function () {
+    $html = $this->get('/docs')->assertOk()->getContent();
+
+    expect($html)->toContain('data-theme-default="auto"')
+        ->and(strpos($html, '/docs/assets/theme.js'))->toBeLessThan(strpos($html, '/docs/assets/app.css'));
+});
+
+it('passes the configured default theme and rejects unknown values', function (mixed $configured, string $expected) {
+    config(['documentator.ui.theme' => $configured]);
+
+    expect($this->get('/docs')->getContent())->toContain('data-theme-default="'.$expected.'"');
+})->with([['light', 'light'], ['dark', 'dark'], ['sepia', 'auto'], [null, 'auto']]);
+
+it('serves the theme script', function () {
+    $this->get('/docs/assets/theme.js')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'text/javascript; charset=utf-8');
+});
