@@ -102,7 +102,9 @@ return [
 
         // Branding for the built-in explorer. Logo and favicon take a URL or a
         // root-relative path. Accents take a hex colour (#rgb or #rrggbb); an
-        // invalid value is ignored.
+        // invalid value is ignored. An accent close to black fades into the dark
+        // theme and one close to white or very pale fades into the light theme;
+        // a mid-tone colour works in both.
         'brand' => [
             'logo' => null,       // replaces the "{ }" mark
             'logo_dark' => null,  // optional variant for the dark theme; falls back to logo

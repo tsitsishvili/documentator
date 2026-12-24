@@ -8,7 +8,7 @@
     <script src="{{ $themeJsUrl }}"></script>
     <link rel="stylesheet" href="{{ $cssUrl }}">
     @if ($brand->favicon)<link rel="icon" href="{{ $brand->favicon }}">@endif
-    @if ($brand->css() !== '')<style>{!! $brand->css() !!}</style>@endif
+    @if (($brandCss = $brand->css()) !== '')<style>{!! $brandCss !!}</style>@endif
 </head>
 <body>
     <div id="app" data-state="loading">

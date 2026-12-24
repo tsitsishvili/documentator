@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `php artisan vendor:publish --tag=documentator-views --force`, which
   overwrites your local edits to the published views. Without this you get no
   light theme, toggle or branding.
+  The explorer also serves two new asset files, `theme.js` and `overview.js`, so
+  an app that caches routes must rebuild the route cache after upgrading.
 - **No endpoint selected.** The Overview page replaces "Pick an endpoint", and
   the request panel is hidden there.
 - **Topbar.** An active method filter sits next to the endpoint count, and the
