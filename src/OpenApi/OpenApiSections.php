@@ -179,7 +179,8 @@ final class OpenApiSections
     }
 
     /**
-     * A webhook without a section marker belongs to every section.
+     * A webhook without a section marker belongs to every section, and so does a
+     * path item that declares no operation, such as a `$ref`.
      *
      * @param  array<string, mixed>  $webhooks
      * @return array<string, mixed>
@@ -193,12 +194,15 @@ final class OpenApiSections
                 continue;
             }
 
-            $hasOperation = false;
+            $hadOperation = false;
+            $keepsOperation = false;
 
             foreach ($pathItem as $method => $operation) {
                 if (! in_array(strtolower((string) $method), OpenApiMethods::ALL, true)) {
                     continue;
                 }
+
+                $hadOperation = true;
 
                 if (! is_array($operation) || ($operation['x-documentator-section'] ?? $label) !== $label) {
                     unset($pathItem[$method]);
@@ -206,10 +210,10 @@ final class OpenApiSections
                     continue;
                 }
 
-                $hasOperation = true;
+                $keepsOperation = true;
             }
 
-            if ($hasOperation) {
+            if ($keepsOperation || ! $hadOperation) {
                 $filtered[$name] = $pathItem;
             }
         }

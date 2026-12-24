@@ -187,3 +187,38 @@ it('keeps the section marker when one section declares a webhook twice', functio
     expect($spec['webhooks']['shared.event']['post']['x-documentator-section'])->toBe('API')
         ->and(app(OpenApiSections::class)->filter($spec, 'app'))->not->toHaveKey('webhooks');
 });
+
+it('loses the section marker when a webhook is also declared outside every section', function (string $firstPrefix, string $secondPrefix) {
+    config([
+        'documentator.routes.match' => ['api/*', 'app/*', 'internal/*'],
+        'documentator.grouping.sections' => ['api' => 'API', 'app' => 'App'],
+    ]);
+    Route::post($firstPrefix.'/first', [SharedWebhookController::class, 'first']);
+    Route::post($secondPrefix.'/second', [SharedWebhookController::class, 'second']);
+
+    $spec = app(Documentator::class)->toOpenApi();
+    $sections = app(OpenApiSections::class);
+
+    expect($spec['paths'])->toHaveKeys(['/'.$firstPrefix.'/first', '/'.$secondPrefix.'/second'])
+        ->and($spec['webhooks']['shared.event']['post'])->not->toHaveKey('x-documentator-section')
+        ->and($sections->filter($spec, 'api')['webhooks'])->toHaveKey('shared.event')
+        ->and($sections->filter($spec, 'app')['webhooks'])->toHaveKey('shared.event');
+})->with([
+    'outside first' => ['internal', 'api'],
+    'section first' => ['api', 'internal'],
+]);
+
+it('keeps a webhook path item without operations in every section', function () {
+    config(['documentator.grouping.sections' => ['api' => 'API', 'app' => 'App']]);
+    $reference = ['$ref' => '#/components/pathItems/Shared'];
+    $marked = ['post' => ['x-documentator-section' => 'API', 'responses' => ['200' => ['description' => 'ok']]]];
+    $spec = [
+        'openapi' => '3.2.0',
+        'paths' => [],
+        'webhooks' => ['ref.only' => $reference, 'marked.event' => $marked],
+    ];
+    $sections = app(OpenApiSections::class);
+
+    expect($sections->filter($spec, 'api')['webhooks'])->toBe(['ref.only' => $reference, 'marked.event' => $marked])
+        ->and($sections->filter($spec, 'app')['webhooks'])->toBe(['ref.only' => $reference]);
+});
