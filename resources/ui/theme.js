@@ -6,7 +6,7 @@
   var KEY = 'documentator:theme';
   var MODES = ['auto', 'light', 'dark'];
   var root = document.documentElement;
-  var darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  var lightQuery = window.matchMedia('(prefers-color-scheme: light)');
   // The reader's choice when storage refused to take it.
   var unsaved = null;
 
@@ -35,7 +35,7 @@
   function resolved() {
     var mode = preference();
     if (mode !== 'auto') return mode;
-    return darkQuery.matches ? 'dark' : 'light';
+    return lightQuery.matches ? 'light' : 'dark';
   }
 
   function apply() {
@@ -67,7 +67,7 @@
     return next;
   }
 
-  darkQuery.addEventListener('change', function () {
+  lightQuery.addEventListener('change', function () {
     if (preference() === 'auto') announce();
   });
 

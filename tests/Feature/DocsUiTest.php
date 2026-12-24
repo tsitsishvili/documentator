@@ -164,6 +164,8 @@ it('loads the theme script before the stylesheet with the default theme', functi
     $html = $this->get('/docs')->assertOk()->getContent();
 
     expect($html)->toContain('data-theme-default="auto"')
+        // A blocking classic script: no defer, async or type="module".
+        ->toMatch('#<script src="[^"]*/docs/assets/theme\.js\?v=\d+"></script>#')
         ->and(strpos($html, '/docs/assets/theme.js'))->toBeLessThan(strpos($html, '/docs/assets/app.css'));
 });
 
