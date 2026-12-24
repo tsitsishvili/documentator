@@ -7,12 +7,13 @@ export function start(deps) {
     'use strict';
 
     var createSnippetController = deps.createSnippetController;
+    var createOverview = deps.createOverview;
 
     var METHODS = ['get', 'post', 'put', 'patch', 'delete', 'query', 'head', 'options'];
     var BODY_METHODS = { post: 1, put: 1, patch: 1, delete: 1, query: 1 };
     var CONSOLE_MIN = 340;
     var CONSOLE_MAX = 760;
-    var NAV_HEIGHTS = { section: 34, group: 39, item: 74 };
+    var NAV_HEIGHTS = { overview: 44, section: 34, group: 39, item: 74 };
     var NAV_OVERSCAN = 10;
     var navFrame = 0;
     var navObserver = null;
@@ -30,6 +31,7 @@ export function start(deps) {
         methodFilter: '',
         collapsedGroups: {},
         currentId: null,
+        view: 'overview',
         slugToId: {},
         navRows: [],
     };
@@ -325,7 +327,7 @@ export function start(deps) {
             }
             if (id !== state.currentId) select(id);
         } else {
-            renderEmpty();
+            showOverview();
         }
     }
 
@@ -436,13 +438,15 @@ export function start(deps) {
         return names;
     }
 
-    function groupsFor(filter) {
+    /* options.overview: the Overview cards ignore the method filter. */
+    function groupsFor(filter, options) {
+        var method = options && options.overview ? '' : state.methodFilter;
         var q = (filter || '').trim().toLowerCase();
         var order = [];
         var byGroup = {};
         state.operations.forEach(function (entry) {
             if (state.sectionFilter && entry.section !== state.sectionFilter) return;
-            if (state.methodFilter && entry.method !== state.methodFilter) return;
+            if (method && entry.method !== method) return;
             var searchable = entry.method + ' ' + entry.path + ' ' + (entry.op.summary || '') + ' ' + entry.section + ' ' + entry.tag + ' ' + entry.tagVersion;
             if (q && searchable.toLowerCase().indexOf(q) === -1) return;
             var key = entry.section + '\u0000' + entry.tag + '\u0000' + entry.tagVersion;
@@ -716,6 +720,18 @@ export function start(deps) {
 
     function wireShell() {
         document.getElementById('nav').addEventListener('click', function (e) {
+            if (e.target.closest('.nav-overview')) {
+                if (location.hash !== '#overview') history.pushState(null, '', '#overview');
+                showOverview();
+                // The sidebar was re-rendered; keep keyboard focus on the entry.
+                var entryButton = document.querySelector('.nav-overview');
+                if (entryButton) entryButton.focus({ preventScroll: true });
+                if (window.matchMedia('(max-width: 820px)').matches) {
+                    close(document.getElementById('sidebar'), document.getElementById('scrim'));
+                }
+                return;
+            }
+
             var groupToggle = e.target.closest('[data-group-toggle]');
             if (groupToggle) {
                 var key = groupToggle.dataset.groupToggle;
@@ -764,11 +780,17 @@ export function start(deps) {
                 var filter = document.getElementById('search').value;
                 renderNav(filter);
 
+                // The Overview follows the section instead of jumping to an endpoint.
+                if (state.view === 'overview') {
+                    showOverview();
+                    return;
+                }
+
                 var current = state.currentId ? entryById(state.currentId) : null;
                 if (state.sectionFilter && (!current || current.section !== state.sectionFilter)) {
                     var first = firstVisibleEntry(filter);
                     if (first) select(first.id);
-                    else renderEmpty();
+                    else showOverview();
                 }
             });
         }
@@ -1065,6 +1087,8 @@ export function start(deps) {
             rows.push(row);
         }
 
+        if (!document.getElementById('search').value.trim()) push({ type: 'overview' });
+
         groups.forEach(function (group) {
             var key = group.section + '|' + group.tag + '|' + group.version;
             var collapsed = !!state.collapsedGroups[key];
@@ -1123,6 +1147,11 @@ export function start(deps) {
     function renderNavRow(row) {
         var style = 'style="transform:translateY(' + row.top + 'px);height:' + row.height + 'px"';
 
+        if (row.type === 'overview') {
+            return '<div class="nav__row" ' + style + '><button class="nav-overview" type="button"' +
+                (state.view === 'overview' ? ' aria-current="true"' : '') + '>Overview</button></div>';
+        }
+
         if (row.type === 'section') {
             return '<h2 class="nav-section nav__row" ' + style + '>' + esc(row.section) + '</h2>';
         }
@@ -1159,13 +1188,19 @@ export function start(deps) {
 
     /* ---------- documentation surface ---------- */
 
-    function renderEmpty() {
-        var doc = document.getElementById('doc');
-        doc.textContent = '';
-        doc.appendChild(el(
-            '<div class="doc__empty"><h2>{ } Pick an endpoint</h2>' +
-            '<p>Choose a request on the left to read its contract, then try it live from the console.</p></div>'
-        ));
+    function setView(view) {
+        state.view = view;
+        document.querySelector('.layout').dataset.view = view;
+    }
+
+    function showOverview() {
+        state.currentId = null;
+        setView('overview');
+        var tryBtn = document.getElementById('topbarTry');
+        if (tryBtn) tryBtn.setAttribute('hidden', '');
+        close(document.getElementById('console'), document.getElementById('scrim'));
+        overview.render();
+        renderNav(document.getElementById('search').value);
     }
 
     function entryById(id) {
@@ -1177,6 +1212,9 @@ export function start(deps) {
         var entry = entryById(id);
         if (!entry) return;
 
+        setView('endpoint');
+        var overviewButton = document.querySelector('.nav-overview');
+        if (overviewButton) overviewButton.removeAttribute('aria-current');
         document.querySelectorAll('.nav-item').forEach(function (n) {
             if (n.dataset.id === id) { n.setAttribute('aria-current', 'true'); } else { n.removeAttribute('aria-current'); }
         });
@@ -2178,6 +2216,20 @@ export function start(deps) {
         resolveSchema: resolveSchema,
         typesOf: typesOf,
         isNullable: isNullable,
+    });
+
+    var overview = createOverview({
+        state: state,
+        esc: esc,
+        inline: inline,
+        block: block,
+        el: el,
+        plural: plural,
+        groups: function () { return groupsFor('', { overview: true }); },
+        securitySchemes: securitySchemes,
+        authHint: authHint,
+        openAuth: openAuth,
+        select: select,
     });
 
     /* ---------- boot ---------- */

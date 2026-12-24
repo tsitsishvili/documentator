@@ -55,6 +55,10 @@ it('serves the built-in CSS and JS assets', function () {
     $this->get('/docs/assets/snippets.js')
         ->assertOk()
         ->assertHeader('Content-Type', 'text/javascript; charset=utf-8');
+
+    $this->get('/docs/assets/overview.js')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'text/javascript; charset=utf-8');
 });
 
 it('ships persistent filters and virtualized sidebar assets', function () {

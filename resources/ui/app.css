@@ -560,14 +560,10 @@ a { color: inherit; }
         linear-gradient(180deg, rgba(var(--sheen), .025), transparent 180px),
         var(--bg);
 }
-.doc__empty { max-width: 460px; margin: 14vh auto 0; text-align: center; color: var(--muted); }
-.doc__empty h2 { font-family: var(--mono); font-weight: 600; color: var(--text); font-size: 17px; margin: 0 0 10px; }
-.doc__empty p { font-size: 14px; line-height: 1.6; margin: 0; }
-
-.endpoint { max-width: 780px; min-width: 0; }
+.endpoint, .overview { max-width: 780px; min-width: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
-    .endpoint { animation: rise .28s cubic-bezier(.2, .7, .2, 1) both; }
+    .endpoint, .overview { animation: rise .28s cubic-bezier(.2, .7, .2, 1) both; }
     @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 }
 
@@ -758,6 +754,84 @@ a { color: inherit; }
 .status-pill[data-class="3"] { --m: var(--put); }
 .status-pill[data-class="4"], .status-pill[data-class="5"], .status-pill[data-class="x"] { --m: var(--delete); }
 .response-row__desc { font-size: 13.5px; color: var(--text-2); }
+
+/* ---------- Overview ---------- */
+
+.layout[data-view="overview"] { grid-template-columns: var(--rail) minmax(0, 1fr); }
+.layout[data-view="overview"] .console { display: none; }
+
+.nav-overview {
+    width: 100%;
+    height: 36px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    text-align: left;
+    color: var(--text-2);
+    background: none;
+    border: 1px solid var(--border-control-quiet);
+    border-radius: 8px;
+    padding: 0 10px;
+    cursor: pointer;
+}
+.nav-overview:hover { background: var(--surface); color: var(--text); }
+.nav-overview[aria-current="true"] {
+    color: var(--text);
+    border-color: var(--accent-fg);
+    background: linear-gradient(100deg, var(--accent-soft), var(--accent-2-soft));
+}
+
+.overview { overflow-wrap: anywhere; }
+.overview__head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.overview__title { font-size: 30px; line-height: 1.18; font-weight: 680; letter-spacing: -.02em; margin: 0; }
+.overview__version {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-2);
+    border: 1px solid var(--border-strong);
+    border-radius: 100px;
+    padding: 3px 10px;
+}
+.overview__auth .btn-ghost { margin-top: 14px; }
+.overview__groups { margin-top: 30px; }
+.overview__heading {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin: 0 0 12px;
+}
+.overview__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+.overview-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    font: inherit;
+    text-align: left;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-control-quiet);
+    border-radius: 8px;
+    padding: 14px 16px;
+    cursor: pointer;
+    box-shadow: var(--shadow), var(--lift);
+}
+.overview-card:hover { border-color: var(--accent-fg); }
+.overview-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.overview-card__name { font-size: 15px; font-weight: 650; }
+.overview-card__version {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-2);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 1px 6px;
+}
+.overview-card__desc { font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.overview-card__desc code { font-family: var(--mono); font-size: .9em; }
+.overview-card__count { margin-top: auto; font-family: var(--mono); font-size: 11px; color: var(--muted); }
 
 /* ---------- Console ---------- */
 
@@ -1342,7 +1416,8 @@ body.is-resizing-console {
         padding: 0 10px;
     }
     .topbar__spec { display: none; }
-    .layout { grid-template-columns: minmax(0, 1fr); }
+    .layout,
+    .layout[data-view="overview"] { grid-template-columns: minmax(0, 1fr); }
     .sidebar {
         position: fixed; top: var(--topbar); bottom: 0; left: 0;
         width: min(300px, 84vw);
@@ -1356,6 +1431,7 @@ body.is-resizing-console {
     .path { flex-basis: 180px; }
     .endpoint__try { margin-left: 0; }
     .endpoint__summary { font-size: 23px; }
+    .overview__title { font-size: 25px; }
     .row { grid-template-columns: minmax(0, 1fr); }
     .row__type { text-align: left; white-space: normal; }
 }

@@ -9,6 +9,7 @@ const UI_FILES = {
   'app.css': 'text/css',
   'app.js': 'text/javascript',
   'core.js': 'text/javascript',
+  'overview.js': 'text/javascript',
   'snippets.js': 'text/javascript',
   'theme.js': 'text/javascript',
 };
@@ -483,4 +484,111 @@ test('without a logo the brace mark stays', async ({ page }) => {
   await mount(page, spec(12));
   await expect(page.locator('.topbar__brand b')).toHaveText('{ }');
   await expect(page.locator('.topbar__logo')).toHaveCount(0);
+});
+
+const op = (tag, summary) => ({ tags: [tag], summary, responses: { 200: { description: 'OK' } } });
+
+function overviewSpec() {
+  return {
+    openapi: '3.2.0',
+    info: {
+      title: 'Visual API', version: '1.0.0',
+      description: 'Storefront **API**.\n\n<img src=x onerror="window.__xss=1">',
+    },
+    servers: [{ url: 'https://api.example.test', description: 'Production <b>live</b>' }],
+    tags: [{ name: 'Orders', description: 'Checkout <i>and</i> orders.' }, { name: 'Users' }],
+    components: { securitySchemes: { default: { type: 'http', scheme: 'bearer' } } },
+    paths: {
+      '/api/orders': { get: op('Orders', 'List orders'), post: op('Orders', 'Create order') },
+      '/api/orders/{order}': { put: op('Orders', 'Replace order'), patch: op('Orders', 'Update order'), delete: op('Orders', 'Delete order') },
+      '/api/users': { get: op('Users', 'List users') },
+    },
+  };
+}
+
+test('overview is the landing page', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, overviewSpec());
+
+  await expect(page.locator('.overview__title')).toHaveText('Visual API');
+  await expect(page.locator('.overview__version')).toContainText('1.0.0');
+  await expect(page.locator('.overview__desc strong')).toHaveText('API');
+  await expect(page.locator('.overview__server')).toContainText('https://api.example.test');
+  await expect(page.locator('.overview__scheme')).toHaveCount(1);
+  await expect(page.locator('.overview-card')).toHaveCount(2);
+  await expect(page.locator('.overview-card').first()).toContainText('Orders');
+  await expect(page.locator('.overview-card').first().locator('.overview-card__count')).toHaveText('5 endpoints');
+
+  await expect(page.locator('.nav-overview')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('#console')).toBeHidden();
+  await expect(page.locator('#topbarTry')).toBeHidden();
+  await expect(page.locator('.layout')).toHaveAttribute('data-view', 'overview');
+});
+
+test('overview treats spec text as text', async ({ page }) => {
+  await mount(page, overviewSpec());
+  await expect(page.locator('.overview img, .overview b, .overview i')).toHaveCount(0);
+  await expect(page.locator('.overview__server')).toContainText('<b>live</b>');
+  expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+});
+
+test('overview cards open endpoints and the sidebar entry comes back', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, overviewSpec());
+
+  await page.locator('.overview-card', { hasText: 'Users' }).click();
+  await expect(page.locator('.endpoint__summary')).toHaveText('List users');
+  await expect(page.locator('#console')).toBeVisible();
+  await expect(page.locator('.layout')).toHaveAttribute('data-view', 'endpoint');
+
+  await page.locator('.nav-overview').click();
+  await expect(page.locator('.overview__title')).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('#overview');
+
+  await page.locator('#overviewAuth').click();
+  await expect(page.locator('#authModal')).toBeVisible();
+});
+
+test('overview ignores the method filter and hides while searching', async ({ page }) => {
+  await mount(page, overviewSpec());
+  await page.locator('[data-method-filter="delete"]').click();
+  await expect(page.locator('.overview-card')).toHaveCount(2);
+
+  await page.locator('#search').fill('users');
+  await expect(page.locator('.nav-overview')).toHaveCount(0);
+});
+
+test('an unknown hash and a sparse spec both land on overview', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await mount(page, { openapi: '3.2.0', info: { title: 'Bare API' }, paths: {} }, { hash: '#nope' });
+
+  await expect(page.locator('.overview__title')).toHaveText('Bare API');
+  await expect(page.locator('.overview__desc, .overview__auth, .overview__groups, .overview__version')).toHaveCount(0);
+  await expect(page.locator('.overview__server')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('overview fills a narrow window without overflowing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page, overviewSpec());
+
+  const doc = await page.locator('#doc').boundingBox();
+  expect(doc.width).toBe(390);
+  expect(await page.locator('#doc').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+});
+
+test('switching section on the overview stays there', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const openapi = overviewSpec();
+  openapi.paths['/api/users'].get['x-documentator-section'] = 'Admin';
+  for (const path of ['/api/orders', '/api/orders/{order}']) {
+    for (const operation of Object.values(openapi.paths[path])) operation['x-documentator-section'] = 'Shop';
+  }
+  await mount(page, openapi);
+  await expect(page.locator('.overview-card__name')).toHaveText(['Orders']);
+
+  await page.locator('#sectionFilter').selectOption('Admin');
+  await expect(page.locator('.overview-card__name')).toHaveText(['Users']);
+  await expect(page.locator('.layout')).toHaveAttribute('data-view', 'overview');
 });
