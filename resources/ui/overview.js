@@ -79,27 +79,60 @@ export function createOverview(deps) {
             : '';
     }
 
+    function webhookLink(entry) {
+        var summary = entry.op.summary
+            ? '<span class="overview-hook__summary">' + esc(entry.op.summary) + '</span>' : '';
+
+        return '<li><a class="overview-hook" href="#' + esc(entry.slug) + '">' +
+            '<span class="overview-hook__name">' + esc(entry.name) + '</span>' + summary + '</a></li>';
+    }
+
+    /* A webhook without a section belongs to every section. */
+    function visibleWebhooks() {
+        return state.webhooks.filter(function (entry) {
+            return !state.sectionFilter || !entry.section || entry.section === state.sectionFilter;
+        });
+    }
+
+    function webhookList(entries) {
+        return entries.length
+            ? '<section class="overview__webhooks"><h2 class="overview__heading">Webhook events</h2>' +
+                '<ul class="overview__hooks">' + entries.map(webhookLink).join('') + '</ul></section>'
+            : '';
+    }
+
+    /* The page the control sat on is gone; hand focus to the page it opened. */
+    function open(id) {
+        deps.select(id);
+        var heading = document.querySelector('.endpoint__summary');
+        if (heading) heading.focus({ preventScroll: true });
+    }
+
     function render() {
         var info = state.spec.info || {};
         var version = info.version ? '<span class="overview__version">v' + esc(info.version) + '</span>' : '';
         var description = info.description
             ? '<div class="overview__desc endpoint__desc">' + deps.block(info.description) + '</div>' : '';
+        var hooks = visibleWebhooks();
         var page = deps.el(
             '<article class="overview">' +
                 '<header class="overview__head"><h1 class="overview__title">' + esc(info.title || 'API') + '</h1>' +
                     version + '</header>' +
-                description + servers() + authentication() + groups() +
+                description + servers() + authentication() + groups() + webhookList(hooks) +
             '</article>'
         );
 
         var authButton = page.querySelector('#overviewAuth');
         if (authButton) authButton.addEventListener('click', deps.openAuth);
         page.querySelectorAll('.overview-card').forEach(function (button) {
-            button.addEventListener('click', function () {
-                deps.select(button.dataset.first);
-                // The card is gone with the overview; hand focus to the page it opened.
-                var heading = document.querySelector('.endpoint__summary');
-                if (heading) heading.focus({ preventScroll: true });
+            button.addEventListener('click', function () { open(button.dataset.first); });
+        });
+        page.querySelectorAll('.overview-hook').forEach(function (link, index) {
+            link.addEventListener('click', function (event) {
+                // A modified click keeps the browser's own behaviour, such as a new tab.
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                open(hooks[index].id);
             });
         });
 

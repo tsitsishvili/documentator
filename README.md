@@ -14,8 +14,8 @@ descriptions, and try requests live.
   lifting; PHP attributes refine or replace anything.
 - **Built-in explorer** — a light and dark UI with no external assets,
   optional logo and accent colour, an overview page, route sections, filters,
-  a request playground, auth, snippets and a readable response viewer. Or switch
-  to [Scalar](https://scalar.com).
+  a request playground, auth, snippets, a readable response viewer, and pages
+  for webhooks and callbacks. Or switch to [Scalar](https://scalar.com).
 - **Standard output** — a plain OpenAPI 3.2 document other tools can consume,
   with response schemas shared by multiple operations hoisted into
   `components/schemas`, including body-bearing HTTP `QUERY` operations.
@@ -246,9 +246,9 @@ authenticated opt out automatically and stay public.
 ## Trying requests
 
 The built-in explorer opens on an **Overview** page with the API's description,
-servers, authentication schemes and endpoint groups; `#overview` or the sidebar
-entry brings it back. The topbar toggle switches the theme between **Auto**,
-**Light** and **Dark**, and the choice is remembered in the browser.
+servers, authentication schemes, endpoint groups and webhook events; `#overview`
+or the sidebar entry brings it back. The topbar toggle switches the theme between
+**Auto**, **Light** and **Dark**, and the choice is remembered in the browser.
 
 The built-in explorer can call your API live, including documented headers and
 cookies. It remembers the auth token and selected server across endpoints,
@@ -300,6 +300,18 @@ under the document's top-level `webhooks` map:
 )]
 ```
 
+The built-in explorer lists webhooks under **Webhook events**, at the end of the
+sidebar and on the Overview page, marked with a grey **HOOK** pill in the sidebar
+and on their own page. Search matches a webhook's name and summary, and the
+sidebar group is hidden while a method filter is active. Each webhook has a deep
+link (`#webhook-order-created` for `order.created`). Its page shows the payload
+and the expected response; there is no **Try it**, and the right-hand panel
+(behind the **Example** button on narrow screens) holds a read-only example
+payload with a **Copy** button.
+
+Callbacks have no sidebar entry. They appear in a **Callbacks** block on the page
+of the operation that declares them.
+
 ## Organizing larger APIs
 
 For applications with multiple route surfaces, configure sections:
@@ -320,6 +332,10 @@ For applications with multiple route surfaces, configure sections:
 Documentator redirects `/docs` to the first section and serves split specs at
 `/docs/api/openapi.json`, `/docs/app/openapi.json`, and so on. Cached generation
 also writes section files next to the full cached spec.
+
+A webhook belongs to the section of the endpoint that declares it. One declared
+in more than one section, or on an endpoint outside every section, appears in all
+of them. Callbacks stay with their operation.
 
 Within a section, groups can come from controllers, path segments, or explicit
 `#[Group]` attributes:

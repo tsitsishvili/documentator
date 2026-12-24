@@ -72,7 +72,7 @@ export function createWebhooks(deps) {
             return '<section class="spec-section"><h2 class="spec-section__title">Payload</h2>' + noPayload() + '</section>';
         }
 
-        return deps.schemaSection('Payload', body.schema, body.mediaType === 'application/json' ? null : body.mediaType);
+        return deps.schemaSection('Payload', body.schema, otherMediaType(body));
     }
 
     function responseRows(responses) {
@@ -109,7 +109,7 @@ export function createWebhooks(deps) {
                 chip(entry.section) +
                 chip('Webhook') +
                 chip(entry.method.toUpperCase()) +
-                chip(body && body.mediaType !== 'application/json' ? body.mediaType : '') +
+                chip(otherMediaType(body)) +
                 chip(op.operationId) +
             '</div>' +
             '<p class="endpoint__direction">Sent by the API to your endpoint.</p>' +
@@ -132,11 +132,22 @@ export function createWebhooks(deps) {
             '<button class="snippet__copy" id="webhookExampleCopy" type="button">Copy</button>';
     }
 
+    /* JSON is the expected payload, so only another media type is named. */
+    function otherMediaType(body) {
+        return body && body.mediaType !== 'application/json' ? body.mediaType : '';
+    }
+
+    function mediaNote(body) {
+        var mediaType = otherMediaType(body);
+
+        return mediaType ? '<span class="spec-section__media">' + esc(mediaType) + '</span>' : '';
+    }
+
     function callbackPayload(op) {
         var body = payload(op);
         if (!body) return noPayload();
 
-        return '<div class="callback__label">Payload</div><div class="callback__payload">' +
+        return '<div class="callback__label">Payload' + mediaNote(body) + '</div><div class="callback__payload">' +
             (deps.rowsFromSchema(body.schema) || '<p class="row__desc">' + esc(deps.schemaType(body.schema)) + '</p>') +
             '</div>';
     }

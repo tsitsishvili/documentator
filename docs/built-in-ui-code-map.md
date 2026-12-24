@@ -16,19 +16,22 @@ Request flow:
 4. `resources/ui/core.js` fetches the OpenAPI document, builds endpoint state, renders the explorer, and handles the
    live request console.
 5. `resources/ui/overview.js` renders the Overview page shown when no endpoint is selected.
-6. `resources/ui/snippets.js` renders and updates code snippets for cURL, PHP, JS, TypeScript, Python, Go, Ruby, Java,
+6. `resources/ui/webhooks.js` builds the webhook entries and renders the webhook page, its example payload panel and
+   the Callbacks block of an operation page.
+7. `resources/ui/snippets.js` renders and updates code snippets for cURL, PHP, JS, TypeScript, Python, Go, Ruby, Java,
    C#, and HTTPie.
-7. `resources/ui/app.css` styles the entire explorer.
+8. `resources/ui/app.css` styles the entire explorer.
 
 ## Files
 
 | File                                        | Purpose                                                                                                                                 |
 |---------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
 | `resources/views/docs.blade.php`            | Laravel Blade shell for the built-in UI. Defines config and brand CSS; loads `theme.js`, `app.css`, `app.js`.                           |
-| `resources/ui/app.js`                       | Tiny entrypoint. Imports `core.js`, `snippets.js` and `overview.js`, then starts the app.                                               |
+| `resources/ui/app.js`                       | Tiny entrypoint. Imports `core.js`, `snippets.js`, `overview.js` and `webhooks.js`, then starts the app.                                |
 | `resources/ui/core.js`                      | Main explorer application: OpenAPI loading, state, navigation, docs rendering, auth modal, request form, live send, response rendering. |
 | `resources/ui/snippets.js`                  | Request snippet UI and language-specific code generation.                                                                               |
-| `resources/ui/overview.js`                  | Overview page: title, version, description, servers, authentication schemes and endpoint group cards.                                   |
+| `resources/ui/overview.js`                  | Overview page: title, version, description, servers, authentication schemes, group cards and webhook links.                             |
+| `resources/ui/webhooks.js`                  | Webhook entries, webhook page, example payload panel and the Callbacks block of an operation page.                                      |
 | `resources/ui/theme.js`                     | Resolves Auto/Light/Dark before first paint and exposes `window.DocumentatorTheme`.                                                     |
 | `resources/ui/app.css`                      | All built-in explorer styles, including the dark and light theme tokens.                                                                |
 | `src/Http/Controllers/AssetController.php`  | Whitelists and serves UI assets.                                                                                                        |
@@ -63,13 +66,13 @@ Opening `http://localhost:8123/` returns 404 because the package root does not h
 | Section                 | What Happens There                                                                                                                      |
 |-------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
 | `helpers`               | Escaping, fixed-template mounting, OpenAPI `$ref` resolving, schema type labels, markdown-ish text rendering, persisted UI state, URL/hash helpers. |
-| `data`                  | Converts `spec.paths` into `state.operations`, resolves sections, groups endpoints, and prepares server URLs.                           |
+| `data`                  | Converts `spec.paths` into `state.operations` and `spec.webhooks` into `state.webhooks`, resolves sections, groups endpoints and webhook events, and prepares server URLs. |
 | `security`              | Reads OpenAPI security schemes, stores auth tokens in memory by default (or configured session/local storage), builds auth headers/query params. |
 | `shell`                 | Renders the topbar, sidebar, document and console panels, modals, the theme toggle, and wires global event handlers.                    |
 | `authorize modal`       | Builds and controls the auth token modal.                                                                                               |
 | `health modal`          | Computes and renders documentation quality metrics.                                                                                     |
 | `navigation`            | Filters, groups, virtualizes, and renders the sidebar endpoint list.                                                                    |
-| `documentation surface` | Switches between Overview and endpoint views; renders endpoint docs: path, summary, params, request body, responses, headers, examples. |
+| `documentation surface` | Switches between Overview, endpoint and webhook views; renders endpoint docs: path, summary, params, request body, responses, headers, examples. |
 | `console`               | Builds the right-side request form, reads form values, handles repeatable fields/files/body JSON, and produces normalized request data. |
 | `clipboard`             | Copy helper used by links, snippets, and responses.                                                                                     |
 | `send`                  | Sends live requests with `fetch`, builds multipart/json bodies, applies same-origin cookie parameters, and renders response or error output. |
@@ -85,6 +88,9 @@ Opening `http://localhost:8123/` returns 404 because the package root does not h
 | OpenAPI fetch or boot failure message | `resources/ui/core.js`, `boot` section                                                               |
 | Endpoint list building                | `resources/ui/core.js`, `buildOperations`, `groupsFor`, `compareGroups`                              |
 | Overview page                         | `resources/ui/overview.js`; `core.js`, `showOverview`, `setView`, `applyHash`                        |
+| Webhook pages                         | `resources/ui/webhooks.js`, `entries`, `docHtml`; `core.js`, `renderWebhook`, `matchingWebhooks`     |
+| Callbacks block                       | `resources/ui/webhooks.js`, `callbacksHtml`; `core.js`, `renderDoc`                                  |
+| Example payload panel                 | `resources/ui/webhooks.js`, `panelHtml`; `core.js`, `renderWebhook`, `select`                        |
 | Sidebar virtualization                | `resources/ui/core.js`, `navigation` section                                                         |
 | Search/filter behavior                | `resources/ui/core.js`, `wireShell`, `renderNav`, `groupsFor`                                        |
 | Topbar method counters                | `resources/ui/core.js`, `renderMethodStats` (lead and pills groups) and `wireShell`                  |
@@ -118,6 +124,7 @@ The main UI state lives in `resources/ui/core.js` near the top:
 state = {
     spec,
     operations,
+    webhooks,
     servers,
     sections,
     sectionLinks,
@@ -131,16 +138,23 @@ state = {
 }
 ```
 
+`webhooks` holds one entry per webhook and method, built from `spec.webhooks` by `entries` in `webhooks.js`:
+`{ kind: 'webhook', id, name, method, path, op, section, tag, tagVersion, slug }`. It is kept apart from `operations`,
+so the topbar counts and the health report cover endpoints only. A webhook with an empty `section` shows in every
+section.
+
 Important state transitions:
 
 | Transition                                    | Function                        |
 |-----------------------------------------------|---------------------------------|
 | OpenAPI JSON becomes endpoint entries         | `buildOperations`               |
+| OpenAPI JSON becomes webhook entries          | `buildOperations`, `entries`    |
 | URL hash selects endpoint or Overview         | `applyHash`                     |
 | Sidebar click selects endpoint                | `select`                        |
 | Overview replaces the endpoint view           | `showOverview`                  |
 | Search/method/section changes rebuild sidebar | `renderNav`                     |
 | Endpoint selection refreshes docs and console | `renderDoc` and `renderConsole` |
+| Webhook selection shows page and example      | `select`, `renderWebhook`       |
 | Console form changes refresh snippets         | `snippets.update()`             |
 | Send button reads form and calls API          | `readForm` then `send`          |
 
@@ -170,6 +184,9 @@ Useful search terms:
 | `.topbar`                              | Header, brand, method counters, actions. |
 | `[data-theme="light"]`                 | Light theme tokens and overrides.        |
 | `.overview`, `.nav-overview`           | Overview page and its sidebar entry.     |
+| `.overview-hook`                       | Webhook links on the Overview page.      |
+| `.callback`                            | Callbacks block on an operation page.    |
+| `data-mode="example"`                  | Webhook example payload panel.           |
 | `.layout`                              | Main page grid.                          |
 | `.sidebar`, `.nav`                     | Sidebar and endpoint navigation.         |
 | `.doc`, `.endpoint`                    | Main documentation surface.              |

@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Overview page.** The explorer now opens on the title, version, description,
   servers, authentication schemes and a card per endpoint group. It is also
   reachable at `#overview` and from the top of the sidebar.
+- **Webhooks in the explorer.** The document's webhooks are listed under
+  "Webhook events" in the sidebar and on the Overview page, each with its own
+  page and deep link showing the payload, the expected response and a copyable
+  example payload.
+- **Callbacks in the explorer.** An operation's page lists the requests it
+  triggers in a "Callbacks" block.
 
 ### Changed
 
@@ -35,8 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `php artisan vendor:publish --tag=documentator-views --force`, which
   overwrites your local edits to the published views. Without this you get no
   light theme, toggle or branding.
-  The explorer also serves two new asset files, `theme.js` and `overview.js`, so
-  an app that caches routes must rebuild the route cache after upgrading.
+  The explorer also serves three new asset files, `theme.js`, `overview.js` and
+  `webhooks.js`, so an app that caches routes must rebuild the route cache after
+  upgrading.
 - **No endpoint selected.** The Overview page replaces "Pick an endpoint", and
   the request panel is hidden there.
 - **Topbar.** An active method filter sits next to the endpoint count, and the

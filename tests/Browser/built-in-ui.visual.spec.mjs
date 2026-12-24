@@ -1436,7 +1436,76 @@ test('each callback expression and method gets its own block, with spec text kep
   await expect(callback.nth(0).locator('.callback__summary, .callback__desc')).toHaveCount(0);
   await expect(callback.nth(1).locator('.callback__summary')).toHaveText('<i>summary</i>');
   await expect(callback.nth(1).locator('.callback__desc strong')).toHaveText('bold');
-  await expect(callback.nth(2).locator('.callback__label')).toHaveText('Payload');
+  await expect(callback.nth(2).locator('.callback__label')).toContainText('Payload');
   await expect(callback.nth(2)).toContainText('string');
   await expect(page.locator('section.callbacks').locator('b, i, img')).toHaveCount(0);
+});
+
+test('overview links to each webhook event', async ({ page }) => {
+  await mount(page, eventsSpec());
+  const links = page.locator('section.overview__webhooks a');
+
+  await expect(links).toHaveCount(3);
+  await expect(links.first()).toHaveAttribute('href', '#webhook-order-created');
+  await expect(links.first()).toContainText('order.created');
+  await expect(links.first()).toContainText('Order created');
+  await expect(links.last()).toContainText('<b>refund</b>');
+  await expect(page.locator('section.overview__webhooks b')).toHaveCount(0);
+  await expect(page.locator('.overview__groups + .overview__webhooks')).toHaveCount(1);
+
+  await links.first().click();
+  await expect(page.locator('article.endpoint--webhook .endpoint__summary')).toHaveText('Order created');
+  await expect(page.locator('.endpoint__summary')).toBeFocused();
+  expect(new URL(page.url()).hash).toBe('#webhook-order-created');
+});
+
+test('overview has no webhook list when the spec has none', async ({ page }) => {
+  await mount(page, overviewSpec());
+  await expect(page.locator('section.overview__webhooks')).toHaveCount(0);
+});
+
+test('overview lists the webhooks of the current section and those without one', async ({ page }) => {
+  const openapi = eventsSpec();
+  openapi.paths['/api/orders'].get['x-documentator-section'] = 'API';
+  openapi.paths['/api/users'].get['x-documentator-section'] = 'App';
+  openapi.webhooks['order.created'].post['x-documentator-section'] = 'API';
+  openapi.webhooks['order-created'].post['x-documentator-section'] = 'App';
+  await mount(page, openapi);
+  const names = page.locator('.overview__webhooks .overview-hook__name');
+
+  await expect(names).toHaveText(['order.created', '<b>refund</b>']);
+  await page.locator('#sectionFilter').selectOption('App');
+  await expect(names).toHaveText(['order-created', '<b>refund</b>']);
+});
+
+test('a callback names a payload media type that is not JSON', async ({ page }) => {
+  const events = eventsSpec();
+  events.paths['/api/webhooks'].post.callbacks.plain = {
+    '{$request.body#/plain_url}': {
+      post: { requestBody: { content: { 'text/plain': { schema: { type: 'string' } } } } },
+    },
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, events, { hash: '#post-api-webhooks' });
+  const callback = page.locator('section.callbacks .callback');
+
+  await expect(callback.filter({ hasText: 'plain_url' }).locator('.spec-section__media')).toHaveText('text/plain');
+  await expect(callback.filter({ hasText: 'deliveryStatus' }).locator('.spec-section__media')).toHaveCount(0);
+});
+
+test('a callback payload is divided only from what follows it', async ({ page }) => {
+  const events = eventsSpec();
+  events.paths['/api/webhooks'].post.callbacks.bare = {
+    '{$request.body#/bare_url}': {
+      post: { requestBody: { content: { 'application/json': { schema: {
+        type: 'object', properties: { id: { type: 'integer' } },
+      } } } } },
+    },
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, events, { hash: '#post-api-webhooks' });
+  const payload = (name) => page.locator('section.callbacks .callback').filter({ hasText: name }).locator('.callback__payload');
+
+  await expect(payload('bare_url')).toHaveCSS('border-bottom-width', '0px');
+  await expect(payload('deliveryStatus')).toHaveCSS('border-bottom-width', '1px');
 });

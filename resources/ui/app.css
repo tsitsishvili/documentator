@@ -830,6 +830,7 @@ a { color: inherit; }
 .callback__summary { margin: 10px 0 0; font-size: 14px; color: var(--text); }
 .callback__desc { margin-top: 6px; font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
 .callback__label {
+    display: flex; align-items: center; gap: 9px;
     font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
     color: var(--text-2); margin-top: 14px;
 }
@@ -837,6 +838,10 @@ a { color: inherit; }
 .callback__payload .row:last-child { padding-bottom: 13px; }
 .callback__payload > .row__desc { margin: 8px 0; }
 .callback > .row__desc { margin: 12px 0 0; }
+/* With no response after it, the card's own edge closes the payload. */
+.callback__payload:last-child { border-bottom: 0; }
+.callback__payload:last-child .row:last-child { padding-bottom: 0; }
+.callback__payload:last-child > .row__desc { margin-bottom: 0; }
 
 /* ---------- Overview ---------- */
 
@@ -916,6 +921,24 @@ a { color: inherit; }
 .overview-card__desc { font-size: 13px; line-height: 1.5; color: var(--text-2); }
 .overview-card__desc code { font-family: var(--mono); font-size: .9em; }
 .overview-card__count { margin-top: auto; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.overview__webhooks { margin-top: 30px; }
+.overview__hooks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.overview-hook {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+    color: var(--text);
+    text-decoration: none;
+    background: var(--surface);
+    border: 1px solid var(--border-control-quiet);
+    border-radius: 8px;
+    padding: 12px 16px;
+    box-shadow: var(--shadow), var(--lift);
+}
+.overview-hook:hover { border-color: var(--accent-fg); }
+.overview-hook__name { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+.overview-hook__summary { font-size: 13px; line-height: 1.5; color: var(--text-2); }
 
 /* ---------- Console ---------- */
 
