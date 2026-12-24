@@ -10,6 +10,7 @@ use Tsitsishvili\Documentator\Attributes\Response;
 use Tsitsishvili\Documentator\Attributes\Webhook;
 use Tsitsishvili\Documentator\Documentator;
 use Tsitsishvili\Documentator\OpenApi\OpenApiCompatibilityException;
+use Tsitsishvili\Documentator\OpenApi\OpenApiSections;
 use Tsitsishvili\Documentator\Support\OpenApiDiff;
 use Tsitsishvili\Documentator\Support\OpenApiValidator;
 use Tsitsishvili\Documentator\TypeScript\TypeScriptClientGenerator;
@@ -111,4 +112,41 @@ it('returns streaming responses as readable streams in the generated TypeScript 
         '"stream"',
         'return response.body as unknown as T;',
     );
+});
+
+it('marks each webhook with its endpoint section and splits them by section', function () {
+    config([
+        'documentator.routes.match' => ['api/*', 'app/*'],
+        'documentator.grouping.sections' => ['api' => 'API', 'app' => 'App'],
+    ]);
+    Route::get('api/events/stream', [EventContractsController::class, 'stream']);
+    Route::get('app/ping', fn () => 'pong');
+
+    $spec = app(Documentator::class)->toOpenApi();
+    $sections = app(OpenApiSections::class);
+
+    expect($spec['webhooks']['event.created']['post']['x-documentator-section'])->toBe('API')
+        ->and($sections->filter($spec, 'api')['webhooks'])->toHaveKey('event.created')
+        ->and($sections->filter($spec, 'app'))->not->toHaveKey('webhooks')
+        ->and(OpenApiValidator::validate($spec))->toBe([]);
+});
+
+it('adds no section marker to webhooks when sections are not configured', function () {
+    Route::get('api/events/stream', [EventContractsController::class, 'stream']);
+
+    expect(app(Documentator::class)->toOpenApi()['webhooks']['event.created']['post'])
+        ->not->toHaveKey('x-documentator-section');
+});
+
+it('keeps a webhook without a section marker in every section', function () {
+    config(['documentator.grouping.sections' => ['api' => 'API', 'app' => 'App']]);
+    $spec = [
+        'openapi' => '3.2.0',
+        'paths' => [],
+        'webhooks' => ['legacy.event' => ['post' => ['responses' => ['200' => ['description' => 'ok']]]]],
+    ];
+    $sections = app(OpenApiSections::class);
+
+    expect($sections->filter($spec, 'api')['webhooks'])->toHaveKey('legacy.event')
+        ->and($sections->filter($spec, 'app')['webhooks'])->toHaveKey('legacy.event');
 });

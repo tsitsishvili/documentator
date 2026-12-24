@@ -154,6 +154,16 @@ final class OpenApiSections
             }
         }
 
+        if (is_array($spec['webhooks'] ?? null)) {
+            $webhooks = $this->webhooksForLabel($spec['webhooks'], $label);
+
+            if ($webhooks === []) {
+                unset($filtered['webhooks']);
+            } else {
+                $filtered['webhooks'] = $webhooks;
+            }
+        }
+
         if (isset($filtered['tags']) && is_array($filtered['tags'])) {
             $filtered['tags'] = array_values(array_filter(
                 $filtered['tags'],
@@ -164,6 +174,45 @@ final class OpenApiSections
         }
 
         $filtered['x-documentator-section'] = $label;
+
+        return $filtered;
+    }
+
+    /**
+     * A webhook without a section marker belongs to every section.
+     *
+     * @param  array<string, mixed>  $webhooks
+     * @return array<string, mixed>
+     */
+    private function webhooksForLabel(array $webhooks, string $label): array
+    {
+        $filtered = [];
+
+        foreach ($webhooks as $name => $pathItem) {
+            if (! is_array($pathItem)) {
+                continue;
+            }
+
+            $hasOperation = false;
+
+            foreach ($pathItem as $method => $operation) {
+                if (! in_array(strtolower((string) $method), OpenApiMethods::ALL, true)) {
+                    continue;
+                }
+
+                if (! is_array($operation) || ($operation['x-documentator-section'] ?? $label) !== $label) {
+                    unset($pathItem[$method]);
+
+                    continue;
+                }
+
+                $hasOperation = true;
+            }
+
+            if ($hasOperation) {
+                $filtered[$name] = $pathItem;
+            }
+        }
 
         return $filtered;
     }

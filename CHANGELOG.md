@@ -51,6 +51,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   could not be seen or cleared; its pill now stays in the topbar.
 - **Authorize button on narrow screens.** At 820px and below it no longer shows
   clipped text.
+- **Webhooks in sections.** With `grouping.sections`, each section's spec now
+  carries only the webhooks declared on that section's endpoints, and webhook
+  operations gain `x-documentator-section`. Generated specs change for apps that
+  use sections with webhooks, so re-run `documentator:export` before
+  `documentator:check --against`. Apps without sections are unaffected.
 
 ## [3.0.0] - 2026-12-10
 

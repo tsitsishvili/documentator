@@ -59,7 +59,7 @@ final class OpenApiGenerator
             }
 
             foreach ($endpoint->webhooks as $webhook) {
-                $webhooks[$webhook->name] = $this->webhook($webhook);
+                $webhooks[$webhook->name] = $this->webhook($webhook, $this->sectionFor($endpoint));
             }
         }
 
@@ -416,20 +416,24 @@ final class OpenApiGenerator
     /**
      * @return array<string, mixed>
      */
-    private function webhook(WebhookData $webhook): array
+    private function webhook(WebhookData $webhook, ?string $section): array
     {
-        return [
-            $webhook->method => $this->outOfBandOperation(
-                operationId: 'webhook_'.$webhook->name,
-                type: $webhook->type,
-                schema: $webhook->schema,
-                mediaType: $webhook->mediaType,
-                responseStatus: $webhook->responseStatus,
-                responseDescription: $webhook->responseDescription,
-                summary: $webhook->summary,
-                description: $webhook->description,
-            ),
-        ];
+        $operation = $this->outOfBandOperation(
+            operationId: 'webhook_'.$webhook->name,
+            type: $webhook->type,
+            schema: $webhook->schema,
+            mediaType: $webhook->mediaType,
+            responseStatus: $webhook->responseStatus,
+            responseDescription: $webhook->responseDescription,
+            summary: $webhook->summary,
+            description: $webhook->description,
+        );
+
+        if ($section !== null) {
+            $operation['x-documentator-section'] = $section;
+        }
+
+        return [$webhook->method => $operation];
     }
 
     /**
