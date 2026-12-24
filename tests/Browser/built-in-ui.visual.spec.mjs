@@ -374,3 +374,29 @@ test('live response rendering keeps arbitrary API content inert', async ({ page 
   await expect(page.locator('.response img, .response script')).toHaveCount(0);
   expect(await page.evaluate(() => Boolean(window.__bodyXss || window.__scriptXss || window.__headerXss))).toBe(false);
 });
+
+test('light and dark themes paint different surfaces', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await mount(page, spec(12));
+  const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await expect.poll(bg).toBe('rgb(246, 247, 249)');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(bg).toBe('rgb(17, 20, 27)');
+});
+
+test('an accent override recolours actions but not meaning', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await mount(page, spec(12), {
+    headHtml: '<style>:root,:root[data-theme]{--accent:#e11d48;--accent-2:#e11d48;--on-accent:#ffffff}</style>',
+  });
+  await page.locator('.nav-item').first().click();
+  const style = (selector, prop, pseudo) => page.evaluate(
+    ([s, p, ps]) => getComputedStyle(document.querySelector(s), ps || null)[p], [selector, prop, pseudo]);
+
+  expect(await style('#send', 'backgroundImage')).toContain('rgb(225, 29, 72)');
+  expect(await style('#send', 'color')).toBe('rgb(255, 255, 255)');
+  expect(await style('.nav-item[aria-current="true"]', 'backgroundImage', '::before')).toContain('rgb(225, 29, 72)');
+  expect(await style('.nav-item .method.m-post', 'color')).toBe('rgb(77, 141, 255)');
+  expect(await style('.row__type b', 'color')).toBe('rgb(106, 163, 255)');
+});
