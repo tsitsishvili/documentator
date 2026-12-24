@@ -99,11 +99,12 @@ export function createWebhooks(deps) {
     function docHtml(entry) {
         var op = entry.op;
         var body = payload(op);
+        var deprecated = op.deprecated ? '<span class="badge-deprecated">Deprecated</span>' : '';
 
         return '<article class="endpoint endpoint--webhook">' +
             '<div class="request-line"><span class="method m-hook">hook</span>' +
-                '<span class="path">' + esc(entry.name) + '</span>' +
-                '<button class="endpoint__link" id="endpointLink" type="button" title="Copy endpoint link">Link</button></div>' +
+                '<span class="path">' + esc(entry.name) + '</span>' + deprecated +
+                '<button class="endpoint__link" id="endpointLink" type="button" title="Copy webhook link">Link</button></div>' +
             '<h1 class="endpoint__summary" tabindex="-1">' + esc(op.summary || entry.name) + '</h1>' +
             '<div class="endpoint__meta">' +
                 chip(entry.section) +

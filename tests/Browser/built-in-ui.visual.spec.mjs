@@ -1509,3 +1509,47 @@ test('a callback payload is divided only from what follows it', async ({ page })
   await expect(payload('bare_url')).toHaveCSS('border-bottom-width', '0px');
   await expect(payload('deliveryStatus')).toHaveCSS('border-bottom-width', '1px');
 });
+
+test('a long unbroken webhook name wraps inside the page heading', async ({ page }) => {
+  const name = 'billing.subscription.invoice.payment_action_required.v2';
+  const events = eventsSpec();
+  events.webhooks[name] = { post: { responses: { 200: { description: 'OK' } } } };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page, events, { hash: '#webhook-billing-subscription-invoice-payment-action-required-v2' });
+  const heading = page.locator('.endpoint__summary');
+  await expect(heading).toHaveText(name);
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    expect(await heading.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
+test('a deep link to an operation without a section clears the section filter', async ({ page }) => {
+  const openapi = overviewSpec();
+  openapi.paths = {
+    '/api/orders': { get: { ...op('Orders', 'List orders'), 'x-documentator-section': 'API' } },
+    '/app/users': { get: { ...op('Users', 'List users'), 'x-documentator-section': 'App' } },
+    '/internal/health': { get: op('Health', 'Health check') },
+  };
+  await mount(page, openapi, { hash: '#get-internal-health' });
+
+  await expect(page.locator('.endpoint__summary')).toHaveText('Health check');
+  await expect(page.locator('.nav-item', { hasText: 'Health check' })).toHaveCount(1);
+});
+
+test('only a deprecated webhook has the badge on its page', async ({ page }) => {
+  const events = eventsSpec();
+  events.webhooks['order-created'].post.deprecated = true;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, events, { hash: '#webhook-order-created-2' });
+  const badge = page.locator('article.endpoint--webhook .request-line .badge-deprecated');
+
+  await expect(page.locator('.endpoint__summary')).toHaveText('Legacy alias');
+  await expect(badge).toHaveText('Deprecated');
+
+  await page.locator('.nav-item', { hasText: 'Order created' }).click();
+  await expect(page.locator('.endpoint__summary')).toHaveText('Order created');
+  await expect(page.locator('.badge-deprecated')).toHaveCount(0);
+});

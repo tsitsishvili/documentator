@@ -326,7 +326,8 @@ export function start(deps) {
         if (id) {
             var entry = entryById(id);
             // A webhook without a section shows under every section, so the filter stays.
-            if (entry && entry.section && state.sectionFilter && entry.section !== state.sectionFilter) {
+            var keepsFilter = entry && entry.kind === 'webhook' && webhookInSection(entry);
+            if (entry && !keepsFilter && state.sectionFilter && entry.section !== state.sectionFilter) {
                 state.sectionFilter = entry.section;
                 store.set('section', state.sectionFilter);
                 var sectionFilter = document.getElementById('sectionFilter');
@@ -477,9 +478,14 @@ export function start(deps) {
         return groups;
     }
 
+    /* A webhook without a section belongs to every section. */
+    function webhookInSection(entry) {
+        return !state.sectionFilter || !entry.section || entry.section === state.sectionFilter;
+    }
+
     function matchingWebhooks(q) {
         return state.webhooks.filter(function (entry) {
-            if (state.sectionFilter && entry.section && entry.section !== state.sectionFilter) return false;
+            if (!webhookInSection(entry)) return false;
 
             return !q || (entry.name + ' ' + (entry.op.summary || '')).toLowerCase().indexOf(q) !== -1;
         });
@@ -811,8 +817,8 @@ export function start(deps) {
                 }
 
                 var current = state.currentId ? entryById(state.currentId) : null;
-                var shownEverywhere = current && current.kind === 'webhook' && !current.section;
-                if (state.sectionFilter && !shownEverywhere && (!current || current.section !== state.sectionFilter)) {
+                var keepsPage = current && current.kind === 'webhook' && webhookInSection(current);
+                if (state.sectionFilter && !keepsPage && (!current || current.section !== state.sectionFilter)) {
                     var first = firstVisibleEntry(filter);
                     if (first) select(first.id);
                     else showOverview();
@@ -2315,6 +2321,7 @@ export function start(deps) {
         authHint: authHint,
         openAuth: openAuth,
         select: select,
+        webhookInSection: webhookInSection,
     });
 
     var webhooks = createWebhooks({

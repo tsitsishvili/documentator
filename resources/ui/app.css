@@ -654,8 +654,8 @@ a { color: inherit; }
     font-weight: 600;
 }
 
-.endpoint__summary { font-size: 27px; line-height: 1.18; font-weight: 680; letter-spacing: -.02em; margin: 24px 0 0; }
-/* Focused by script after an overview card opens the page; it is not a control. */
+.endpoint__summary { font-size: 27px; line-height: 1.18; font-weight: 680; letter-spacing: -.02em; margin: 24px 0 0; overflow-wrap: anywhere; }
+/* Focused by script after an overview card or webhook link opens the page; it is not a control. */
 .endpoint__summary:focus { outline: none; }
 .endpoint__meta {
     display: flex;

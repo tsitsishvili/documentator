@@ -87,13 +87,6 @@ export function createOverview(deps) {
             '<span class="overview-hook__name">' + esc(entry.name) + '</span>' + summary + '</a></li>';
     }
 
-    /* A webhook without a section belongs to every section. */
-    function visibleWebhooks() {
-        return state.webhooks.filter(function (entry) {
-            return !state.sectionFilter || !entry.section || entry.section === state.sectionFilter;
-        });
-    }
-
     function webhookList(entries) {
         return entries.length
             ? '<section class="overview__webhooks"><h2 class="overview__heading">Webhook events</h2>' +
@@ -113,7 +106,7 @@ export function createOverview(deps) {
         var version = info.version ? '<span class="overview__version">v' + esc(info.version) + '</span>' : '';
         var description = info.description
             ? '<div class="overview__desc endpoint__desc">' + deps.block(info.description) + '</div>' : '';
-        var hooks = visibleWebhooks();
+        var hooks = state.webhooks.filter(deps.webhookInSection);
         var page = deps.el(
             '<article class="overview">' +
                 '<header class="overview__head"><h1 class="overview__title">' + esc(info.title || 'API') + '</h1>' +
