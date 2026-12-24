@@ -9,10 +9,21 @@ namespace Tsitsishvili\Documentator\Support;
  */
 final readonly class Brand
 {
+    // Each theme's text colour and reference surface, as in resources/ui/app.css.
+    public const DARK_TEXT = '#e7ebf3';
+
+    public const DARK_SURFACE = '#1d222d';
+
+    public const LIGHT_TEXT = '#141a26';
+
+    public const LIGHT_SURFACE = '#eef0f4';
+
     private function __construct(
         public ?string $accent,
         public ?string $accent2,
         public ?string $onAccent,
+        public ?string $accentFgDark,
+        public ?string $accentFgLight,
         public ?string $logo,
         public ?string $logoDark,
         public ?string $favicon,
@@ -43,6 +54,8 @@ final readonly class Brand
             $accent,
             $accent2,
             $onAccent,
+            $accent === null ? null : self::foreground($accent, self::DARK_TEXT, self::DARK_SURFACE),
+            $accent === null ? null : self::foreground($accent, self::LIGHT_TEXT, self::LIGHT_SURFACE),
             $logo,
             self::path($config['logo_dark'] ?? null) ?? $logo,
             self::path($config['favicon'] ?? null),
@@ -62,10 +75,10 @@ final readonly class Brand
         return ':root,:root[data-theme]{'
             ."--accent:{$this->accent};--accent-2:{$this->accent2};--on-accent:{$this->onAccent};"
             .'--accent-soft:color-mix(in srgb,var(--accent) 16%,transparent);'
-            .'--accent-2-soft:color-mix(in srgb,var(--accent-2) 16%,transparent);'
-            .'--accent-fg:color-mix(in srgb,var(--accent) 70%,var(--text))}'
+            .'--accent-2-soft:color-mix(in srgb,var(--accent-2) 16%,transparent)}'
             // The light theme keeps its quiet glow.
-            .':root:not([data-theme="light"]){--glow:'.Color::triplet($this->accent2).'}';
+            .":root:not([data-theme=\"light\"]){--accent-fg:{$this->accentFgDark};--glow:".Color::triplet($this->accent2).'}'
+            .":root[data-theme=\"light\"]{--accent-fg:{$this->accentFgLight}}";
     }
 
     /**
@@ -79,6 +92,23 @@ final readonly class Brand
         $white = min(Color::contrast('#ffffff', $first), Color::contrast('#ffffff', $second));
 
         return $black > $white ? ['#000000', $black] : ['#ffffff', $white];
+    }
+
+    /**
+     * The accent, moved toward the theme's text colour in tenths until it
+     * reads at 4.5:1 on the theme's surface.
+     */
+    private static function foreground(string $accent, string $text, string $surface): string
+    {
+        for ($step = 0; $step < 10; $step++) {
+            $colour = Color::mix($accent, $text, $step / 10);
+
+            if (Color::contrast($colour, $surface) >= 4.5) {
+                return $colour;
+            }
+        }
+
+        return $text;
     }
 
     private static function path(mixed $value): ?string

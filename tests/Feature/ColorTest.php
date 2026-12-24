@@ -25,3 +25,9 @@ it('splits a hex colour into a decimal RGB triplet', function (string $hex, stri
     ['#000000', '0, 0, 0'],
     ['#ffffff', '255, 255, 255'],
 ]);
+
+it('mixes two hex colours by the share of the second', function () {
+    expect(Color::mix('#e11d48', '#2563eb', 0.0))->toBe('#e11d48')
+        ->and(Color::mix('#e11d48', '#2563eb', 1.0))->toBe('#2563eb')
+        ->and(Color::mix('#000000', '#ffffff', 0.5))->toBe('#808080');
+});

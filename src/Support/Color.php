@@ -40,6 +40,25 @@ final class Color
     }
 
     /**
+     * `$from` moved toward `$to` in sRGB, `$weight` being the share of `$to` from 0 to 1.
+     * Expects valid hex colours.
+     */
+    public static function mix(string $from, string $to, float $weight): string
+    {
+        $from = self::normalize($from) ?? throw new \InvalidArgumentException('Expected a hex colour.');
+        $to = self::normalize($to) ?? throw new \InvalidArgumentException('Expected a hex colour.');
+        $mixed = '#';
+
+        foreach ([1, 3, 5] as $offset) {
+            $start = hexdec(substr($from, $offset, 2));
+            $end = hexdec(substr($to, $offset, 2));
+            $mixed .= sprintf('%02x', (int) round($start + ($end - $start) * $weight));
+        }
+
+        return $mixed;
+    }
+
+    /**
      * Relative luminance, from 0 (black) to 1 (white). Expects a valid hex colour.
      */
     public static function luminance(string $hex): float
