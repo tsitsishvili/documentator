@@ -8,6 +8,7 @@ export function start(deps) {
 
     var createSnippetController = deps.createSnippetController;
     var createOverview = deps.createOverview;
+    var createWebhooks = deps.createWebhooks;
 
     var METHODS = ['get', 'post', 'put', 'patch', 'delete', 'query', 'head', 'options'];
     var BODY_METHODS = { post: 1, put: 1, patch: 1, delete: 1, query: 1 };
@@ -24,6 +25,7 @@ export function start(deps) {
     var state = {
         spec: null,
         operations: [],
+        webhooks: [],
         servers: [],
         sections: [],
         sectionLinks: [],
@@ -323,8 +325,9 @@ export function start(deps) {
         var id = Object.prototype.hasOwnProperty.call(state.slugToId, slug) ? state.slugToId[slug] : '';
         if (id) {
             var entry = entryById(id);
-            if (entry && state.sectionFilter && entry.section !== state.sectionFilter) {
-                state.sectionFilter = entry.section || '';
+            // A webhook without a section shows under every section, so the filter stays.
+            if (entry && entry.section && state.sectionFilter && entry.section !== state.sectionFilter) {
+                state.sectionFilter = entry.section;
                 store.set('section', state.sectionFilter);
                 var sectionFilter = document.getElementById('sectionFilter');
                 if (sectionFilter) sectionFilter.value = state.sectionFilter;
@@ -426,6 +429,9 @@ export function start(deps) {
         state.collapsedGroups = storeJson('collapsedGroups', {});
         state.slugToId = {};
         ops.forEach(function (entry) { entry.slug = slugFor(entry); state.slugToId[entry.slug] = entry.id; });
+        // Kept apart from the operations, so the topbar counts and the health report stay about endpoints.
+        state.webhooks = webhooks.entries(state.spec);
+        state.webhooks.forEach(function (entry) { state.slugToId[entry.slug] = entry.id; });
 
         var servers = state.spec.servers || [];
         state.servers = servers.length ? servers.map(function (s) { return s.url; }) : [location.origin];
@@ -461,7 +467,22 @@ export function start(deps) {
             }
             byGroup[key].items.push(entry);
         });
-        return order.map(function (key) { return byGroup[key]; }).sort(compareGroups);
+        var groups = order.map(function (key) { return byGroup[key]; }).sort(compareGroups);
+
+        var hooks = method || (options && options.overview) ? [] : matchingWebhooks(q);
+        if (hooks.length) {
+            groups.push({ kind: 'webhooks', section: '', tag: 'Webhook events', version: '', items: hooks });
+        }
+
+        return groups;
+    }
+
+    function matchingWebhooks(q) {
+        return state.webhooks.filter(function (entry) {
+            if (state.sectionFilter && entry.section && entry.section !== state.sectionFilter) return false;
+
+            return !q || (entry.name + ' ' + (entry.op.summary || '')).toLowerCase().indexOf(q) !== -1;
+        });
     }
 
     function compareGroups(a, b) {
@@ -696,7 +717,7 @@ export function start(deps) {
                 '<main class="doc" id="doc"></main>' +
                 '<aside class="console" id="console">' +
                     '<div class="console__resize" id="consoleResize" role="separator" aria-label="Resize request panel" aria-orientation="vertical" tabindex="0"></div>' +
-                    '<div class="console__head" id="consoleHead"><span class="console__dot"></span>Request' +
+                    '<div class="console__head" id="consoleHead"><span class="console__dot"></span><span id="consoleTitle">Request</span>' +
                         '<button class="console__close" id="consoleClose" aria-label="Close console">&#10005;</button></div>' +
                     '<div class="console__body" id="consoleBody">' +
                         '<div id="consoleForm"></div><div id="responseMount"></div>' +
@@ -790,7 +811,8 @@ export function start(deps) {
                 }
 
                 var current = state.currentId ? entryById(state.currentId) : null;
-                if (state.sectionFilter && (!current || current.section !== state.sectionFilter)) {
+                var shownEverywhere = current && current.kind === 'webhook' && !current.section;
+                if (state.sectionFilter && !shownEverywhere && (!current || current.section !== state.sectionFilter)) {
                     var first = firstVisibleEntry(filter);
                     if (first) select(first.id);
                     else showOverview();
@@ -918,7 +940,8 @@ export function start(deps) {
             document.getElementById('search').focus();
         } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
             e.preventDefault();
-            if (state.currentId) send();
+            var current = state.currentId ? entryById(state.currentId) : null;
+            if (current && !current.kind) send();
         } else if (e.key === 'Escape') {
             var scrim = document.getElementById('scrim');
             closeAuth();
@@ -1009,7 +1032,9 @@ export function start(deps) {
     }
     function afterAuthChange() {
         updateAuthButton();
-        if (state.currentId) renderConsole(entryById(state.currentId));
+        var current = state.currentId ? entryById(state.currentId) : null;
+        // A webhook's example panel holds nothing that depends on auth.
+        if (current && !current.kind) renderConsole(current);
     }
     function updateAuthButton() {
         var btn = document.getElementById('authBtn');
@@ -1108,7 +1133,7 @@ export function start(deps) {
         if (!searching()) push({ type: 'overview' });
 
         groups.forEach(function (group) {
-            var key = group.section + '|' + group.tag + '|' + group.version;
+            var key = group.kind === 'webhooks' ? '__webhooks' : group.section + '|' + group.tag + '|' + group.version;
             var collapsed = !!state.collapsedGroups[key];
 
             if (group.section && group.section !== currentSection) {
@@ -1190,9 +1215,10 @@ export function start(deps) {
         var summary = operationLabel(entry);
         var summaryHtml = summary && summary !== entry.path
             ? '<span class="nav-item__summary">' + esc(summary) + '</span>' : '';
+        var pill = entry.kind === 'webhook' ? 'hook' : entry.method;
 
-        return '<div class="nav__row" ' + style + '><button class="nav-item m-' + entry.method + dep + '" data-id="' + esc(entry.id) + '"' + current + '>' +
-            '<span class="method m-' + entry.method + '">' + entry.method + '</span>' +
+        return '<div class="nav__row" ' + style + '><button class="nav-item m-' + pill + dep + '" data-id="' + esc(entry.id) + '"' + current + '>' +
+            '<span class="method m-' + pill + '">' + pill + '</span>' +
             '<span class="nav-item__main"><span class="nav-item__path">' + esc(entry.path) + '</span>' +
             summaryHtml + '</span></button></div>';
     }
@@ -1221,7 +1247,9 @@ export function start(deps) {
     }
 
     function entryById(id) {
-        return state.operations.filter(function (e) { return e.id === id; })[0];
+        var byId = function (e) { return e.id === id; };
+
+        return state.operations.filter(byId)[0] || state.webhooks.filter(byId)[0];
     }
 
     function select(id) {
@@ -1236,10 +1264,20 @@ export function start(deps) {
             if (n.dataset.id === id) { n.setAttribute('aria-current', 'true'); } else { n.removeAttribute('aria-current'); }
         });
 
-        renderDoc(entry);
-        renderConsole(entry);
+        var isWebhook = entry.kind === 'webhook';
+        document.getElementById('console').dataset.mode = isWebhook ? 'example' : 'request';
+        document.getElementById('consoleTitle').textContent = isWebhook ? 'Example payload' : 'Request';
+        if (isWebhook) {
+            renderWebhook(entry);
+        } else {
+            renderDoc(entry);
+            renderConsole(entry);
+        }
         var tryBtn = document.getElementById('topbarTry');
-        if (tryBtn) tryBtn.removeAttribute('hidden');
+        if (tryBtn) {
+            tryBtn.textContent = isWebhook ? 'Example' : 'Try it';
+            tryBtn.removeAttribute('hidden');
+        }
 
         document.getElementById('responseMount').textContent = '';
 
@@ -1382,12 +1420,30 @@ export function start(deps) {
         }
 
         html += '</article>';
+        showDoc(html, entry);
+        document.getElementById('endpointTry').addEventListener('click', openConsole);
+    }
+
+    function showDoc(html, entry) {
         var doc = document.getElementById('doc');
         doc.textContent = '';
         doc.appendChild(el(html));
         doc.scrollTop = 0;
-        document.getElementById('endpointTry').addEventListener('click', openConsole);
         document.getElementById('endpointLink').addEventListener('click', function () { copyEndpointLink(entry); });
+    }
+
+    /* A webhook is read-only: the right-hand panel shows an example instead of a request form. */
+    function renderWebhook(entry) {
+        showDoc(webhooks.docHtml(entry), entry);
+        replaceHtml(document.getElementById('consoleForm'), webhooks.panelHtml(entry));
+
+        var button = document.getElementById('webhookExampleCopy');
+        if (button) button.addEventListener('click', function () {
+            copyText(document.getElementById('webhookExample').textContent, function () {
+                button.textContent = 'Copied';
+                setTimeout(function () { button.textContent = 'Copy'; }, 1400);
+            });
+        });
     }
 
     function responseHeadersHtml(response) {
@@ -2247,6 +2303,19 @@ export function start(deps) {
         authHint: authHint,
         openAuth: openAuth,
         select: select,
+    });
+
+    var webhooks = createWebhooks({
+        METHODS: METHODS,
+        esc: esc,
+        inline: inline,
+        block: block,
+        resolveSchema: resolveSchema,
+        schemaSection: schemaSection,
+        rowsFromSchema: rowsFromSchema,
+        sample: sample,
+        highlightJson: highlightJson,
+        statusClass: statusClass,
     });
 
     /* ---------- boot ---------- */

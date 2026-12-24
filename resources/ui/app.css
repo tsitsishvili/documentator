@@ -51,6 +51,7 @@
     --put: var(--amber);
     --patch: var(--violet);
     --delete: #f4527a;
+    --hook: #4cc9f0;
     --m: var(--muted);
 
     /* Depth */
@@ -119,6 +120,7 @@
     --put: #8f5a06;
     --patch: #6d4fd8;
     --delete: #c81e4a;
+    --hook: #0e7490;
 
     /* Depth */
     --shadow-sm: 0 1px 2px rgba(16, 24, 40, .07);
@@ -587,6 +589,7 @@ a { color: inherit; }
 .m-put { --m: var(--put); }
 .m-patch { --m: var(--patch); }
 .m-delete { --m: var(--delete); }
+.m-hook { --m: var(--hook); }
 
 .badge-deprecated {
     font-family: var(--mono);
@@ -705,6 +708,7 @@ a { color: inherit; }
     padding: 4px 10px; border-radius: 100px;
 }
 .endpoint__auth::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--put); box-shadow: 0 0 8px var(--put); }
+.endpoint__direction { margin: 14px 0 0; font-size: 13px; font-style: italic; color: var(--text-2); }
 .endpoint__desc { margin-top: 18px; font-size: 15px; line-height: 1.65; color: var(--text-2); }
 .endpoint__desc p { margin: 0 0 12px; }
 .endpoint__desc p:last-child { margin-bottom: 0; }
@@ -1411,6 +1415,12 @@ body.is-resizing-console {
 .console__body::-webkit-scrollbar-thumb, .response__body::-webkit-scrollbar-thumb {
     background: var(--surface-3); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box;
 }
+
+/* A webhook's panel is an example to read, not a request to send. */
+.console[data-mode="example"] .console__foot { display: none; }
+/* The panel body already scrolls, so the payload does not scroll inside it. */
+.console[data-mode="example"] .example-code { max-height: none; }
+#webhookExampleCopy { margin-top: 14px; }
 
 /* ---------- Light theme adjustments ---------- */
 
