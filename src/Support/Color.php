@@ -30,6 +30,16 @@ final class Color
     }
 
     /**
+     * Decimal channels such as `225, 29, 72`, for use inside `rgba()`. Expects a valid hex colour.
+     */
+    public static function triplet(string $hex): string
+    {
+        $hex = self::normalize($hex) ?? throw new \InvalidArgumentException('Expected a hex colour.');
+
+        return implode(', ', array_map(hexdec(...), str_split(substr($hex, 1), 2)));
+    }
+
+    /**
      * Relative luminance, from 0 (black) to 1 (white). Expects a valid hex colour.
      */
     public static function luminance(string $hex): float

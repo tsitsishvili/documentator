@@ -7,6 +7,8 @@
     <title>{{ $title }}</title>
     <script src="{{ $themeJsUrl }}"></script>
     <link rel="stylesheet" href="{{ $cssUrl }}">
+    @if ($brand->favicon)<link rel="icon" href="{{ $brand->favicon }}">@endif
+    @if ($brand->css() !== '')<style>{!! $brand->css() !!}</style>@endif
 </head>
 <body>
     <div id="app" data-state="loading">
@@ -24,6 +26,8 @@
             sections: @json($sections ?? []),
             currentSection: @json($currentSection ?? null),
             authStorage: @json($authStorage),
+            logo: @json($brand->logo),
+            logoDark: @json($brand->logoDark),
         };
     </script>
     <script type="module" src="{{ $jsUrl }}"></script>

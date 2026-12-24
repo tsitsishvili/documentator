@@ -99,6 +99,17 @@ return [
         'assets' => env('DOCUMENTATOR_UI_ASSETS', 'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.25.0/dist/browser/standalone.min.js'),
         'auth_storage' => env('DOCUMENTATOR_AUTH_STORAGE', 'memory'), // memory, session, local
         'theme' => env('DOCUMENTATOR_THEME', 'auto'), // auto, light, dark
+
+        // Branding for the built-in explorer. Logo and favicon take a URL or a
+        // root-relative path. Accents take a hex colour (#rgb or #rrggbb); an
+        // invalid value is ignored.
+        'brand' => [
+            'logo' => null,       // replaces the "{ }" mark
+            'logo_dark' => null,  // optional variant for the dark theme; falls back to logo
+            'favicon' => null,
+            'accent' => null,     // e.g. '#e11d48'
+            'accent_2' => null,   // optional second gradient stop; falls back to accent
+        ],
     ],
 
     /*

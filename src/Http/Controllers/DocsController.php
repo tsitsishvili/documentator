@@ -9,6 +9,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tsitsishvili\Documentator\OpenApi\OpenApiSections;
+use Tsitsishvili\Documentator\Support\Brand;
 
 /**
  * Serves the docs UI: the built-in Aurora explorer by default, or the
@@ -55,6 +56,7 @@ final class DocsController
             'jsUrl' => $this->assetUrl('app.js'),
             'theme' => $this->theme(),
             'themeJsUrl' => $this->assetUrl('theme.js'),
+            'brand' => Brand::fromConfig(config('documentator.ui.brand')),
         ]);
     }
 

@@ -658,10 +658,14 @@ export function start(deps) {
         var themeBtn = window.DocumentatorTheme
             ? '<button class="topbar__theme" id="themeBtn" type="button"></button>'
             : '';
+        var mark = cfg.logo
+            ? '<img class="topbar__logo topbar__logo--light" src="' + esc(cfg.logo) + '" alt="">' +
+                '<img class="topbar__logo topbar__logo--dark" src="' + esc(cfg.logoDark || cfg.logo) + '" alt="">'
+            : '<b>{ }</b>';
         app.appendChild(el(
             '<header class="topbar">' +
                 '<button class="topbar__menu" id="menuBtn" aria-label="Toggle navigation">&#9776;</button>' +
-                '<div class="topbar__brand"><b>{ }</b>' + esc(info.title || cfg.title || 'API') + '</div>' +
+                '<div class="topbar__brand">' + mark + esc(info.title || cfg.title || 'API') + '</div>' +
                 version +
                 '<div class="topbar__meta" id="methodStats" aria-label="API overview">' +
                     '<span>' + esc(plural(state.operations.length, 'endpoint', 'endpoints')) + '</span>' +

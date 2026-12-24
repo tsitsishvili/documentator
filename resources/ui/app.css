@@ -224,6 +224,11 @@ a { color: inherit; }
     margin-right: 10px;
     box-shadow: 0 0 22px -6px rgba(var(--glow), .5);
 }
+.topbar__logo { flex: none; height: 24px; width: auto; margin-right: 10px; }
+/* One logo per theme; the dark one also covers a page with no data-theme. */
+.topbar__logo--light,
+[data-theme="light"] .topbar__logo--dark { display: none; }
+[data-theme="light"] .topbar__logo--light { display: block; }
 .topbar__version, .topbar__count {
     font-family: var(--mono);
     font-size: 11px;

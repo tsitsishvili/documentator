@@ -17,3 +17,11 @@ it('computes WCAG contrast ratios', function () {
         ->and(round(Color::contrast('#777777', '#ffffff'), 2))->toBe(4.48)
         ->and(Color::contrast('#ffffff', '#777777'))->toBe(Color::contrast('#777777', '#ffffff'));
 });
+
+it('splits a hex colour into a decimal RGB triplet', function (string $hex, string $expected) {
+    expect(Color::triplet($hex))->toBe($expected);
+})->with([
+    ['#e11d48', '225, 29, 72'],
+    ['#000000', '0, 0, 0'],
+    ['#ffffff', '255, 255, 255'],
+]);

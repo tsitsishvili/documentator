@@ -462,3 +462,25 @@ test('a shell without the theme script loads dark with no toggle', async ({ page
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(17, 20, 27)');
   expect(errors).toEqual([]);
 });
+
+test('a configured logo replaces the mark and follows the theme', async ({ page }) => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>';
+  await page.route('**/brand/*.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: svg }));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await mount(page, spec(12), { config: { logo: '/brand/light.svg', logoDark: '/brand/dark.svg' } });
+
+  const visible = page.locator('.topbar__logo:visible');
+  await expect(visible).toHaveCount(1);
+  await expect(visible).toHaveAttribute('src', '/brand/light.svg');
+  await expect(page.locator('.topbar__brand b')).toHaveCount(0);
+  await expect(page.locator('.topbar__brand')).toContainText('Visual API');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('.topbar__logo:visible')).toHaveAttribute('src', '/brand/dark.svg');
+});
+
+test('without a logo the brace mark stays', async ({ page }) => {
+  await mount(page, spec(12));
+  await expect(page.locator('.topbar__brand b')).toHaveText('{ }');
+  await expect(page.locator('.topbar__logo')).toHaveCount(0);
+});
