@@ -55,6 +55,10 @@ it('serves the built-in CSS and JS assets', function () {
     $this->get('/docs/assets/snippets.js')
         ->assertOk()
         ->assertHeader('Content-Type', 'text/javascript; charset=utf-8');
+
+    $this->get('/docs/assets/overview.js')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'text/javascript; charset=utf-8');
 });
 
 it('ships persistent filters and virtualized sidebar assets', function () {
@@ -158,4 +162,52 @@ it('passes the request to the auth gate', function () {
 
     $this->get('/docs')->assertForbidden();
     $this->get('/docs?token=secret')->assertOk();
+});
+
+it('loads the theme script before the stylesheet with the default theme', function () {
+    $html = $this->get('/docs')->assertOk()->getContent();
+
+    expect($html)->toContain('data-theme-default="auto"')
+        // A blocking classic script: no defer, async or type="module".
+        ->toMatch('#<script src="[^"]*/docs/assets/theme\.js\?v=\d+"></script>#')
+        ->and(strpos($html, '/docs/assets/theme.js'))->toBeLessThan(strpos($html, '/docs/assets/app.css'));
+});
+
+it('passes the configured default theme and rejects unknown values', function (mixed $configured, string $expected) {
+    config(['documentator.ui.theme' => $configured]);
+
+    expect($this->get('/docs')->getContent())->toContain('data-theme-default="'.$expected.'"');
+})->with([['light', 'light'], ['dark', 'dark'], ['sepia', 'auto'], [null, 'auto']]);
+
+it('serves the theme script', function () {
+    $this->get('/docs/assets/theme.js')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'text/javascript; charset=utf-8');
+});
+
+it('ships no brand overrides by default', function () {
+    expect($this->get('/docs')->getContent())
+        ->not->toContain('--accent:')->not->toContain('rel="icon"')
+        ->toContain('logo: null');
+});
+
+it('emits configured branding into the shell', function () {
+    config(['documentator.ui.brand' => [
+        'accent' => '#e11d48', 'logo' => '/img/logo.svg', 'favicon' => '/favicon.svg',
+    ]]);
+    $html = $this->get('/docs')->getContent();
+
+    expect($html)->toContain('--accent:#e11d48')
+        ->toContain('<link rel="icon" href="/favicon.svg">')
+        ->toContain('logo: "\/img\/logo.svg"')
+        ->toContain('logoDark: "\/img\/logo.svg"')
+        ->and(strpos($html, '--accent:#e11d48'))->toBeGreaterThan(strpos($html, '/docs/assets/app.css'));
+});
+
+it('drops an invalid accent and leaves Scalar unbranded', function () {
+    config(['documentator.ui.brand.accent' => '#fff;}</style><script>alert(1)</script>']);
+    expect($this->get('/docs')->getContent())->not->toContain('--accent:')->not->toContain('alert(1)');
+
+    config(['documentator.ui.brand.accent' => '#e11d48', 'documentator.ui.driver' => 'scalar']);
+    expect($this->get('/docs')->getContent())->not->toContain('--accent:');
 });

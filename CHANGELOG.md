@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Light theme.** The built-in explorer has a light theme and a topbar toggle
+  that cycles Auto, Light and Dark. The reader's choice is remembered in the
+  browser and shared across sections. `ui.theme` (`DOCUMENTATOR_THEME`) sets the
+  default: `auto` (follows the operating system), `light` or `dark`.
+- **Branding.** `ui.brand.logo`, `logo_dark`, `favicon`, `accent` and `accent_2`
+  put your logo, favicon and colours on the explorer. The accent restyles primary
+  actions, selection and focus, button and accent text are kept readable, and
+  invalid colours are ignored.
+- **Overview page.** The explorer now opens on the title, version, description,
+  servers, authentication schemes and a card per endpoint group. It is also
+  reachable at `#overview` and from the top of the sidebar.
+
+### Changed
+
+- **The default theme is `auto`.** Readers whose operating system is set to light
+  now see the light theme after upgrading. Set `DOCUMENTATOR_THEME=dark` to keep
+  the previous dark look. An app with a published `docs` view keeps the dark
+  theme and has no toggle until the view is re-published.
+- **Published config and views need the new entries.** If you published
+  `config/documentator.php`, add `'theme' => env('DOCUMENTATOR_THEME', 'auto')`
+  and, for branding, the `brand` array to its `ui` array; until then
+  `DOCUMENTATOR_THEME` has no effect. If you published the views, merge the new
+  `docs.blade.php` into yours, or run
+  `php artisan vendor:publish --tag=documentator-views --force`, which
+  overwrites your local edits to the published views. Without this you get no
+  light theme, toggle or branding.
+  The explorer also serves two new asset files, `theme.js` and `overview.js`, so
+  an app that caches routes must rebuild the route cache after upgrading.
+- **No endpoint selected.** The Overview page replaces "Pick an endpoint", and
+  the request panel is hidden there.
+- **Topbar.** An active method filter sits next to the endpoint count, and the
+  version pill is hidden on screens 520px wide and narrower.
+
+### Fixed
+
+- **Topbar at medium widths.** Around 1200px the topbar no longer wraps or cuts
+  off controls. A method pill that does not fit is left out of the row, and
+  comes back when it receives keyboard focus.
+- **Method filter on narrow screens.** At 820px and below an active method filter
+  could not be seen or cleared; its pill now stays in the topbar.
+- **Authorize button on narrow screens.** At 820px and below it no longer shows
+  clipped text.
+
 ## [3.0.0] - 2026-12-10
 
 ### Added
