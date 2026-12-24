@@ -10,24 +10,30 @@ Laravel serves the files directly through the package asset route.
 
 Request flow:
 
-1. `resources/views/docs.blade.php` renders the HTML shell and `window.__DOCUMENTATOR__` config.
-2. `resources/ui/app.js` loads the UI modules.
-3. `resources/ui/core.js` fetches the OpenAPI document, builds endpoint state, renders the explorer, and handles the
+1. `resources/views/docs.blade.php` renders the HTML shell, the `window.__DOCUMENTATOR__` config and any brand CSS.
+2. `resources/ui/theme.js`, a classic script loaded before the stylesheet, sets `<html data-theme>` before first paint.
+3. `resources/ui/app.js` loads the UI modules.
+4. `resources/ui/core.js` fetches the OpenAPI document, builds endpoint state, renders the explorer, and handles the
    live request console.
-4. `resources/ui/snippets.js` renders and updates code snippets for cURL, PHP, JS, TypeScript, Python, Go, Ruby, Java,
+5. `resources/ui/overview.js` renders the Overview page shown when no endpoint is selected.
+6. `resources/ui/snippets.js` renders and updates code snippets for cURL, PHP, JS, TypeScript, Python, Go, Ruby, Java,
    C#, and HTTPie.
-5. `resources/ui/app.css` styles the entire explorer.
+7. `resources/ui/app.css` styles the entire explorer.
 
 ## Files
 
 | File                                        | Purpose                                                                                                                                 |
 |---------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
-| `resources/views/docs.blade.php`            | Laravel Blade shell for the built-in UI. Defines config and loads `app.css` plus `app.js`.                                              |
-| `resources/ui/app.js`                       | Tiny entrypoint. Imports `core.js` and `snippets.js`, then starts the app.                                                              |
+| `resources/views/docs.blade.php`            | Laravel Blade shell for the built-in UI. Defines config and brand CSS; loads `theme.js`, `app.css`, `app.js`.                           |
+| `resources/ui/app.js`                       | Tiny entrypoint. Imports `core.js`, `snippets.js` and `overview.js`, then starts the app.                                               |
 | `resources/ui/core.js`                      | Main explorer application: OpenAPI loading, state, navigation, docs rendering, auth modal, request form, live send, response rendering. |
 | `resources/ui/snippets.js`                  | Request snippet UI and language-specific code generation.                                                                               |
-| `resources/ui/app.css`                      | All built-in explorer styles.                                                                                                           |
+| `resources/ui/overview.js`                  | Overview page: title, version, description, servers, authentication schemes and endpoint group cards.                                   |
+| `resources/ui/theme.js`                     | Resolves Auto/Light/Dark before first paint and exposes `window.DocumentatorTheme`.                                                     |
+| `resources/ui/app.css`                      | All built-in explorer styles, including the dark and light theme tokens.                                                                |
 | `src/Http/Controllers/AssetController.php`  | Whitelists and serves UI assets.                                                                                                        |
+| `src/Support/Brand.php`                     | Turns `ui.brand` config into logo and favicon paths and accent CSS.                                                                     |
+| `src/Support/Color.php`                     | Hex colour parsing, mixing and contrast maths used by `Brand`.                                                                          |
 | `src/DocumentatorServiceProvider.php`       | Registers docs, OpenAPI, section, and asset routes.                                                                                     |
 | `dev/preview.html`                          | Standalone preview harness for the built-in UI. Serve it over HTTP.                                                                     |
 | `dev/sample-openapi.json`                   | Sample OpenAPI document used by `dev/preview.html`.                                                                                     |
@@ -59,11 +65,11 @@ Opening `http://localhost:8123/` returns 404 because the package root does not h
 | `helpers`               | Escaping, fixed-template mounting, OpenAPI `$ref` resolving, schema type labels, markdown-ish text rendering, persisted UI state, URL/hash helpers. |
 | `data`                  | Converts `spec.paths` into `state.operations`, resolves sections, groups endpoints, and prepares server URLs.                           |
 | `security`              | Reads OpenAPI security schemes, stores auth tokens in memory by default (or configured session/local storage), builds auth headers/query params. |
-| `shell`                 | Renders the topbar, sidebar, document panel, console panel, modals, and wires global event handlers.                                    |
+| `shell`                 | Renders the topbar, sidebar, document and console panels, modals, the theme toggle, and wires global event handlers.                    |
 | `authorize modal`       | Builds and controls the auth token modal.                                                                                               |
 | `health modal`          | Computes and renders documentation quality metrics.                                                                                     |
 | `navigation`            | Filters, groups, virtualizes, and renders the sidebar endpoint list.                                                                    |
-| `documentation surface` | Renders the selected endpoint docs: path, summary, params, request body, responses, headers, examples.                                  |
+| `documentation surface` | Switches between Overview and endpoint views, and renders endpoint docs: path, summary, params, request body, responses.                |
 | `console`               | Builds the right-side request form, reads form values, handles repeatable fields/files/body JSON, and produces normalized request data. |
 | `clipboard`             | Copy helper used by links, snippets, and responses.                                                                                     |
 | `send`                  | Sends live requests with `fetch`, builds multipart/json bodies, applies same-origin cookie parameters, and renders response or error output. |
@@ -78,9 +84,10 @@ Opening `http://localhost:8123/` returns 404 because the package root does not h
 | Which JS/CSS files Laravel can serve  | `src/Http/Controllers/AssetController.php` and `src/DocumentatorServiceProvider.php`                 |
 | OpenAPI fetch or boot failure message | `resources/ui/core.js`, `boot` section                                                               |
 | Endpoint list building                | `resources/ui/core.js`, `buildOperations`, `groupsFor`, `compareGroups`                              |
+| Overview page                         | `resources/ui/overview.js`; `core.js`, `showOverview`, `setView`, `applyHash`                        |
 | Sidebar virtualization                | `resources/ui/core.js`, `navigation` section                                                         |
 | Search/filter behavior                | `resources/ui/core.js`, `wireShell`, `renderNav`, `groupsFor`                                        |
-| Topbar method counters                | `resources/ui/core.js`, `renderMethodStats` and `wireShell`                                          |
+| Topbar method counters                | `resources/ui/core.js`, `renderMethodStats` (lead and pills groups) and `wireShell`                  |
 | Section dropdown behavior             | `resources/ui/core.js`, `sectionFilterHtml` and `wireShell`                                          |
 | Endpoint docs page                    | `resources/ui/core.js`, `renderDoc`, `rowsFromSchema`, `schemaSection`                               |
 | Parameter/schema table rows           | `resources/ui/core.js`, `rowsFromSchema`                                                             |
@@ -98,6 +105,8 @@ Opening `http://localhost:8123/` returns 404 because the package root does not h
 | TypeScript type generation            | `resources/ui/snippets.js`, `TypeScript types` section and `buildTypeScript`                         |
 | Snippet syntax highlighting           | `resources/ui/snippets.js`, `highlightCode`                                                          |
 | UI colors, spacing, responsive layout | `resources/ui/app.css`                                                                               |
+| Theme switching                       | `resources/ui/theme.js`; `core.js`, `updateThemeButton`; `DocsController::theme`                     |
+| Brand colours and logo                | `src/Support/Brand.php`, `docs.blade.php`; `core.js`, `renderShell`                                  |
 | Browser UI regression tests           | `tests/Browser/built-in-ui.visual.spec.mjs`                                                          |
 | Laravel docs asset tests              | `tests/Feature/DocsUiTest.php`                                                                       |
 
@@ -116,6 +125,7 @@ state = {
     methodFilter,
     collapsedGroups,
     currentId,
+    view,
     slugToId,
     navRows,
 }
@@ -126,8 +136,9 @@ Important state transitions:
 | Transition                                    | Function                        |
 |-----------------------------------------------|---------------------------------|
 | OpenAPI JSON becomes endpoint entries         | `buildOperations`               |
-| URL hash selects endpoint                     | `applyHash`                     |
+| URL hash selects endpoint or Overview         | `applyHash`                     |
 | Sidebar click selects endpoint                | `select`                        |
+| Overview replaces the endpoint view           | `showOverview`                  |
 | Search/method/section changes rebuild sidebar | `renderNav`                     |
 | Endpoint selection refreshes docs and console | `renderDoc` and `renderConsole` |
 | Console form changes refresh snippets         | `snippets.update()`             |
@@ -157,6 +168,8 @@ Useful search terms:
 | Search For                             | Area                                     |
 |----------------------------------------|------------------------------------------|
 | `.topbar`                              | Header, brand, method counters, actions. |
+| `[data-theme="light"]`                 | Light theme tokens and overrides.        |
+| `.overview`, `.nav-overview`           | Overview page and its sidebar entry.     |
 | `.layout`                              | Main page grid.                          |
 | `.sidebar`, `.nav`                     | Sidebar and endpoint navigation.         |
 | `.doc`, `.endpoint`                    | Main documentation surface.              |
@@ -171,7 +184,7 @@ Useful search terms:
 When changing the built-in UI:
 
 ```bash
-node --check resources/ui/app.js resources/ui/core.js resources/ui/snippets.js
+node --check resources/ui/app.js resources/ui/core.js resources/ui/snippets.js resources/ui/theme.js resources/ui/overview.js
 ./vendor/bin/pest tests/Feature/DocsUiTest.php
 npm run test:browser
 ```
@@ -186,6 +199,7 @@ composer test
 
 - Keep `app.js` tiny. It should only load modules and start the app.
 - Keep language generators in `snippets.js`, not `core.js`.
+- Keep `theme.js` a classic script loaded before the stylesheet, so the theme is set before first paint.
 - Keep Laravel asset serving explicit. Add new UI files to both the route regex and `AssetController` whitelist.
 - The UI has no bundler. Browser imports must work as plain files served from `/docs/assets/...`.
 - All spec-derived strings rendered as HTML should pass through `esc`, `inline`, or `block`.

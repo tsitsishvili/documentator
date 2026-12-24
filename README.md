@@ -12,9 +12,10 @@ descriptions, and try requests live.
 - **Inference first, overrides last** — FormRequests, inline validation, Data
   objects, Resources, Eloquent models, return statements and PHPDoc do the heavy
   lifting; PHP attributes refine or replace anything.
-- **Built-in explorer** — a dark "Aurora" UI with no external assets, route
-  sections, filters, a request playground, auth, snippets and a readable
-  response viewer. Or switch to [Scalar](https://scalar.com).
+- **Built-in explorer** — a light and dark UI with no external assets, your
+  logo and accent colour, an overview page, route sections, filters, a request
+  playground, auth, snippets and a readable response viewer. Or switch to
+  [Scalar](https://scalar.com).
 - **Standard output** — a plain OpenAPI 3.2 document other tools can consume,
   with response schemas shared by multiple operations hoisted into
   `components/schemas`, including body-bearing HTTP `QUERY` operations.
@@ -24,7 +25,9 @@ descriptions, and try requests live.
 
 Requires PHP 8.3+ and Laravel 13. For Laravel 12 or PHP 8.2, use Documentator 2.x.
 
-![Documentator built-in API explorer showing endpoint navigation, inferred parameters, response schemas, and a request playground](docs/images/documentator-ui.jpg)
+![Documentator built-in explorer in the dark theme: the POST /api/orders endpoint selected in the sidebar, its documentation with path parameters and request body, and the request panel](docs/images/documentator-ui.jpg)
+
+![The same POST /api/orders page of the built-in explorer in the light theme](docs/images/documentator-ui-light.jpg)
 
 ## Installation
 
@@ -241,6 +244,11 @@ To require auth across the whole API instead of marking each endpoint, set
 authenticated opt out automatically and stay public.
 
 ## Trying requests
+
+The built-in explorer opens on an **Overview** page with the API's description,
+servers, authentication schemes and endpoint groups; `#overview` or the sidebar
+entry brings it back. The topbar toggle switches the theme between **Auto**,
+**Light** and **Dark**, and the choice is remembered in the browser.
 
 The built-in explorer can call your API live, including documented headers and
 cookies. It remembers the auth token and selected server across endpoints,
@@ -463,8 +471,8 @@ Key options in `config/documentator.php`:
 - `global_path_parameters` — reusable metadata for placeholders shared across many routes.
 - `ui.driver` — `documentator` (built-in explorer, default) or `scalar`.
 - `ui.auth_storage` — where the explorer keeps auth tokens: `memory` (default), `session`, or `local`.
-- `ui.theme` — the built-in explorer's default theme: `auto` (default, follows the OS), `light`, or `dark`. Set with `DOCUMENTATOR_THEME`.
-- `ui.brand.*` — built-in explorer branding, all unset by default: `logo` and `logo_dark` (URL or root-relative path; the logo replaces the `{ }` mark and `logo_dark` falls back to it), `favicon`, `accent` (hex colour for buttons, selection and focus; invalid values are ignored) and `accent_2` (second gradient stop, dropped when no button text would be readable along the whole gradient).
+- `ui.theme` — the built-in explorer's default theme: `auto` (default, follows the OS), `light`, or `dark`. Set with `DOCUMENTATOR_THEME`. A config file published before this option existed needs the `theme` key (and `brand`, for branding) added to its `ui` array.
+- `ui.brand.*` — built-in explorer branding, all unset by default: `logo` and `logo_dark` (URL or root-relative path; the logo replaces the `{ }` mark in the topbar, and `logo_dark` is an optional dark-theme variant used only alongside `logo`), `favicon`, `accent` (hex colour for buttons, selection and focus; invalid values are ignored) and `accent_2` (second gradient stop, used with `accent`; dropped when no button text would be readable along the whole gradient).
 - `ui.assets` — Scalar bundle URL when `ui.driver = scalar` (pinned; self-host for SRI/CSP).
 - `cache` — pre-generated spec file.
 - `extensions.strategies` / `extensions.openapi_transformers` — register custom extraction strategies (resolved from the container, inserted just before attribute overrides) and transformers that receive the generated spec array and may return a modified one. See [CONTRIBUTING.md](CONTRIBUTING.md).
