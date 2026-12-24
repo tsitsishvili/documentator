@@ -41,7 +41,7 @@ final readonly class Brand
             $accent2 = Color::normalize($config['accent_2'] ?? null) ?? $accent;
             [$onAccent, $contrast] = self::textOn($accent, $accent2);
 
-            // No text colour is readable across both stops: drop the second one.
+            // No text colour is readable along the whole gradient: drop the second stop.
             if ($contrast < 4.5) {
                 $accent2 = $accent;
                 [$onAccent] = self::textOn($accent, $accent2);
@@ -82,14 +82,22 @@ final readonly class Brand
     }
 
     /**
-     * Black or white, whichever reads better on the worse of the two stops.
+     * Black or white, whichever reads better on the worst point of the
+     * gradient. Luminance is not linear along an sRGB gradient, so the middle
+     * can be darker than both stops: sample it in tenths, stops included.
      *
      * @return array{string, float} the text colour and its lowest contrast
      */
     private static function textOn(string $first, string $second): array
     {
-        $black = min(Color::contrast('#000000', $first), Color::contrast('#000000', $second));
-        $white = min(Color::contrast('#ffffff', $first), Color::contrast('#ffffff', $second));
+        $black = 21.0;
+        $white = 21.0;
+
+        for ($step = 0; $step <= 10; $step++) {
+            $background = Color::mix($first, $second, $step / 10);
+            $black = min($black, Color::contrast('#000000', $background));
+            $white = min($white, Color::contrast('#ffffff', $background));
+        }
 
         return $black > $white ? ['#000000', $black] : ['#ffffff', $white];
     }

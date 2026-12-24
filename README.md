@@ -464,7 +464,7 @@ Key options in `config/documentator.php`:
 - `ui.driver` — `documentator` (built-in explorer, default) or `scalar`.
 - `ui.auth_storage` — where the explorer keeps auth tokens: `memory` (default), `session`, or `local`.
 - `ui.theme` — the built-in explorer's default theme: `auto` (default, follows the OS), `light`, or `dark`. Set with `DOCUMENTATOR_THEME`.
-- `ui.brand.*` — built-in explorer branding, all unset by default: `logo` and `logo_dark` (URL or root-relative path; the logo replaces the `{ }` mark and `logo_dark` falls back to it), `favicon`, `accent` (hex colour for buttons, selection and focus; invalid values are ignored) and `accent_2` (second gradient stop, dropped when no button text would be readable across both).
+- `ui.brand.*` — built-in explorer branding, all unset by default: `logo` and `logo_dark` (URL or root-relative path; the logo replaces the `{ }` mark and `logo_dark` falls back to it), `favicon`, `accent` (hex colour for buttons, selection and focus; invalid values are ignored) and `accent_2` (second gradient stop, dropped when no button text would be readable along the whole gradient).
 - `ui.assets` — Scalar bundle URL when `ui.driver = scalar` (pinned; self-host for SRI/CSP).
 - `cache` — pre-generated spec file.
 - `extensions.strategies` / `extensions.openapi_transformers` — register custom extraction strategies (resolved from the container, inserted just before attribute overrides) and transformers that receive the generated spec array and may return a modified one. See [CONTRIBUTING.md](CONTRIBUTING.md).

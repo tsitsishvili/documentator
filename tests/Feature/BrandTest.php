@@ -16,6 +16,23 @@ it('picks readable button text and drops an unreadable second stop', function (
     'two readable stops' => ['#2563eb', '#7c3aed', '#7c3aed', '#ffffff'],
     'navy to yellow' => ['#1e3a8a', '#fde047', '#1e3a8a', '#ffffff'],
     'second stop without a first' => [null, '#7c3aed', null, null],
+    'red to green dips mid-gradient' => ['#ff0000', '#00a000', '#ff0000', '#000000'],
+]);
+
+it('keeps button text readable along the whole gradient', function (string $accent, string $accent2) {
+    $brand = Brand::fromConfig(['accent' => $accent, 'accent_2' => $accent2]);
+
+    for ($i = 0; $i <= 10; $i++) {
+        $background = Color::mix($brand->accent, $brand->accent2, $i / 10);
+
+        expect(Color::contrast($brand->onAccent, $background))->toBeGreaterThanOrEqual(4.5, "at $background");
+    }
+})->with([
+    ['#2563eb', '#7c3aed'],
+    ['#ff0000', '#00a000'],
+    ['#1e3a8a', '#fde047'],
+    ['#00a000', '#ff0000'],
+    ['#fde047', '#facc15'],
 ]);
 
 it('emits nothing for a missing or invalid accent', function (mixed $accent) {
