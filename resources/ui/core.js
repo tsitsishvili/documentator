@@ -308,8 +308,17 @@ export function start(deps) {
         applyConsoleWidth(isNaN(saved) ? 440 : saved, false);
     }
 
+    /* The slug in the address bar; a malformed escape reads as none, which matches nothing. */
+    function hashSlug() {
+        try {
+            return decodeURIComponent((location.hash || '').slice(1));
+        } catch (e) {
+            return '';
+        }
+    }
+
     function applyHash() {
-        var slug = decodeURIComponent((location.hash || '').slice(1));
+        var slug = hashSlug();
         // Own keys only: "#constructor" must not match an inherited object member.
         var id = Object.prototype.hasOwnProperty.call(state.slugToId, slug) ? state.slugToId[slug] : '';
         if (id) {
@@ -715,7 +724,7 @@ export function start(deps) {
     function wireShell() {
         document.getElementById('nav').addEventListener('click', function (e) {
             if (e.target.closest('.nav-overview')) {
-                if (location.hash !== '#overview') history.pushState(null, '', '#overview');
+                if (state.view !== 'overview') history.pushState(null, '', '#overview');
                 showOverview();
                 // The sidebar was re-rendered; keep keyboard focus on the entry.
                 var entryButton = document.querySelector('.nav-overview');
@@ -1065,12 +1074,23 @@ export function start(deps) {
         if (!groups.length) {
             state.navRows = [];
             nav.textContent = '';
+            // Outside the virtual list, so that the message follows the entry.
+            if (!searching()) nav.appendChild(el(overviewEntryHtml()));
             nav.appendChild(tag('p', 'nav__empty', 'No matching endpoints' + (state.sectionFilter ? ' in ' + state.sectionFilter : '') + '.'));
             return;
         }
         state.navRows = navRows(groups);
         renderVirtualNav();
         scheduleVirtualNav();
+    }
+
+    function searching() {
+        return !!document.getElementById('search').value.trim();
+    }
+
+    function overviewEntryHtml() {
+        return '<button class="nav-overview" type="button"' +
+            (state.view === 'overview' ? ' aria-current="true"' : '') + '>Overview</button>';
     }
 
     function navRows(groups) {
@@ -1085,7 +1105,7 @@ export function start(deps) {
             rows.push(row);
         }
 
-        if (!document.getElementById('search').value.trim()) push({ type: 'overview' });
+        if (!searching()) push({ type: 'overview' });
 
         groups.forEach(function (group) {
             var key = group.section + '|' + group.tag + '|' + group.version;
@@ -1146,8 +1166,7 @@ export function start(deps) {
         var style = 'style="transform:translateY(' + row.top + 'px);height:' + row.height + 'px"';
 
         if (row.type === 'overview') {
-            return '<div class="nav__row" ' + style + '><button class="nav-overview" type="button"' +
-                (state.view === 'overview' ? ' aria-current="true"' : '') + '>Overview</button></div>';
+            return '<div class="nav__row" ' + style + '>' + overviewEntryHtml() + '</div>';
         }
 
         if (row.type === 'section') {
@@ -1224,7 +1243,7 @@ export function start(deps) {
 
         document.getElementById('responseMount').textContent = '';
 
-        if (decodeURIComponent((location.hash || '').slice(1)) !== (entry.slug || '')) {
+        if (hashSlug() !== (entry.slug || '')) {
             history.pushState(null, '', '#' + entry.slug);
         }
 
@@ -1297,7 +1316,7 @@ export function start(deps) {
             '<span class="path">' + pathSegments(entry.path) + '</span>' + deprecated +
             '<button class="endpoint__link" id="endpointLink" type="button" title="Copy endpoint link">Link</button>' +
             '<button class="endpoint__try" id="endpointTry" type="button">Try it</button></div>';
-        html += '<h1 class="endpoint__summary">' + esc(op.summary || entry.path) + '</h1>';
+        html += '<h1 class="endpoint__summary" tabindex="-1">' + esc(op.summary || entry.path) + '</h1>';
         html += '<div class="endpoint__meta">' +
             (entry.section ? '<span>' + esc(entry.section) + '</span>' : '') +
             '<span>' + esc(entry.tag) + '</span>' +

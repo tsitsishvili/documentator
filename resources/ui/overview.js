@@ -95,7 +95,12 @@ export function createOverview(deps) {
         var authButton = page.querySelector('#overviewAuth');
         if (authButton) authButton.addEventListener('click', deps.openAuth);
         page.querySelectorAll('.overview-card').forEach(function (button) {
-            button.addEventListener('click', function () { deps.select(button.dataset.first); });
+            button.addEventListener('click', function () {
+                deps.select(button.dataset.first);
+                // The card is gone with the overview; hand focus to the page it opened.
+                var heading = document.querySelector('.endpoint__summary');
+                if (heading) heading.focus({ preventScroll: true });
+            });
         });
 
         var doc = document.getElementById('doc');

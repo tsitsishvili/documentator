@@ -14,4 +14,11 @@ Promise.all([
         createSnippetController: modules[1].createSnippetController,
         createOverview: modules[2].createOverview,
     });
+}, function (error) {
+    // Reported like a failed spec load: core.js may be the module that is missing.
+    var app = document.getElementById('app');
+    app.dataset.state = 'error';
+    var message = app.querySelector('.boot__msg');
+    if (message) message.textContent = 'The API explorer could not load. Try reloading the page.';
+    console.error(error);
 });

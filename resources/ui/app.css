@@ -216,7 +216,8 @@ a { color: inherit; }
     white-space: nowrap;
     overflow: clip;
 }
-/* A logo may scale down on a phone, to no less than 24px beside its margin. */
+/* A logo may scale down when the topbar is crowded (a phone, or a large API just above
+   820px), to no less than 24px beside its margin. */
 .topbar__brand:has(.topbar__logo) { grid-template-columns: minmax(34px, max-content) minmax(0, 1fr); }
 .topbar__title {
     overflow: hidden;
@@ -650,6 +651,8 @@ a { color: inherit; }
 }
 
 .endpoint__summary { font-size: 27px; line-height: 1.18; font-weight: 680; letter-spacing: -.02em; margin: 24px 0 0; }
+/* Focused by script after an overview card opens the page; it is not a control. */
+.endpoint__summary:focus { outline: none; }
 .endpoint__meta {
     display: flex;
     flex-wrap: wrap;
@@ -1424,6 +1427,12 @@ body.is-resizing-console {
 [data-theme="light"] .snippet__copy:not(:hover),
 [data-theme="light"] .response__copy:not(:hover) { border-color: var(--green); }
 
+/* The same rule holds while hovered: a plain surface and a full-strength border. */
+[data-theme="light"] .snippet__copy:hover,
+[data-theme="light"] .response__copy:hover,
+[data-theme="light"] .response__tree-action:hover { border-color: var(--accent-fg); background: var(--surface); }
+[data-theme="light"] .clear-request:hover { border-color: var(--delete); background: var(--surface); }
+
 [data-theme="light"] .nav-item.is-deprecated .nav-item__path { opacity: .85; }
 
 /* ---------- Responsive ---------- */
@@ -1456,9 +1465,10 @@ body.is-resizing-console {
     .topbar__menu { display: block; }
     /* Only the active method filter stays, so it can still be cleared. */
     .topbar__meta { flex: none; }
-    .topbar__meta:not(:has(.is-active)),
+    /* Apart from the :has() rule, which a browser without it drops whole. */
     .topbar__lead > span:first-child,
     .topbar__pills { display: none; }
+    .topbar__meta:not(:has(.is-active)) { display: none; }
     .topbar__actions { gap: 10px; }
     .topbar__logo { max-width: 96px; }
     .topbar__health { display: none; }

@@ -176,6 +176,7 @@ async function mount(page, openapi = spec(), options = {}) {
     headHtml = '',
     config = {},
     beforeGoto,
+    ready = true,
   } = options;
 
   await page.route('http://documentator.test/docs/openapi.json', route => route.fulfill({
@@ -216,7 +217,7 @@ async function mount(page, openapi = spec(), options = {}) {
 
   await beforeGoto?.();
   await page.goto(url + hash);
-  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  if (ready) await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
 }
 
 test('theme follows the OS until the reader picks one', async ({ page }) => {
@@ -909,7 +910,7 @@ test('keyboard focus does not displace the active filter', async ({ page }) => {
   await expect(other).toBeFocused();
   expect(await insideRow(other)).toBe(true);
   expect(await insideRow(page.locator('.topbar__method.is-active'))).toBe(true);
-  expect(await insideRow(page.locator('.topbar__lead > span:first-child, .topbar__meta > span:first-child').first())).toBe(true);
+  expect(await insideRow(page.locator('.topbar__lead > span:first-child'))).toBe(true);
 });
 
 for (const [width, filter] of [[390, null], [390, 'delete'], [320, null]]) {
@@ -943,3 +944,185 @@ test('the widest filter label keeps the actions on a 375px screen', async ({ pag
   expect(await insideRow(page.locator('.topbar__method.is-active'))).toBe(true);
   expect(await topbarProblems(page)).toEqual([]);
 });
+
+// Contrast as painted: translucent colours are composited over what lies beneath.
+const hoverContrast = locator => locator.evaluate(async el => {
+  await Promise.all(el.getAnimations().map(animation => animation.finished));
+  const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const paint = colours => {
+    for (const colour of ['#fff', ...colours]) {
+      context.fillStyle = colour;
+      context.fillRect(0, 0, 1, 1);
+    }
+    return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const luminance = rgb => rgb
+    .map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => {
+    const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  const beneath = [];
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    beneath.unshift(getComputedStyle(node).backgroundColor);
+  }
+  const style = getComputedStyle(el);
+  const fill = [...beneath, style.backgroundColor];
+
+  return {
+    hovered: el.matches(':hover'),
+    label: ratio(paint([...fill, style.color]), paint(fill)),
+    border: ratio(paint([...fill, style.borderTopColor]), paint(beneath)),
+  };
+});
+
+// The exact output of Brand::fromConfig(['accent' => '#e11d48'])->css().
+const roseBrandCss = ':root,:root[data-theme]{--accent:#e11d48;--accent-2:#e11d48;--on-accent:#ffffff;'
+  + '--accent-soft:color-mix(in srgb,var(--accent) 16%,transparent);'
+  + '--accent-2-soft:color-mix(in srgb,var(--accent-2) 16%,transparent)}'
+  + ':root:not([data-theme="light"]){--accent-fg:#e35b7b;--glow:225, 29, 72}'
+  + ':root[data-theme="light"]{--accent-fg:#cd1d45}';
+
+for (const [name, headHtml] of [['unbranded', ''], ['with a rose brand', `<style>${roseBrandCss}</style>`]]) {
+  test(`light hover states keep their contrast ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.route('http://documentator.test/api/unsafe', route => route.fulfill({
+      contentType: 'application/json',
+      body: '{"data":{"id":1}}',
+    }));
+    await mount(page, hostileResponseSpec(), { headHtml });
+    await page.locator('.nav-item').first().click();
+    await page.locator('#send').click();
+
+    for (const selector of ['.response__copy', '.snippet__copy', '.response__tree-action', '.clear-request']) {
+      const control = page.locator(selector).first();
+      await control.hover();
+      const measured = await hoverContrast(control);
+
+      expect(measured.hovered, `${selector} is hovered`).toBe(true);
+      expect.soft(measured.label, `${selector} label`).toBeGreaterThanOrEqual(4.5);
+      expect.soft(measured.border, `${selector} border`).toBeGreaterThanOrEqual(3);
+    }
+  });
+}
+
+for (const hash of ['#%', '#%E0%A4%A']) {
+  test(`a malformed hash (${hash}) lands on overview`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await mount(page, overviewSpec(), { hash, ready: false });
+
+    await expect(page.locator('#app')).toHaveAttribute('data-state', 'ready');
+    await expect(page.locator('.overview__title')).toHaveText('Visual API');
+    expect(errors).toEqual([]);
+  });
+}
+
+test('the overview entry stays when the spec has no endpoints', async ({ page }) => {
+  await mount(page, { openapi: '3.2.0', info: { title: 'Bare API' }, paths: {} });
+
+  await expect(page.locator('.nav__empty')).toBeVisible();
+  await expect(page.locator('.nav-overview')).toBeVisible();
+  await expect(page.locator('.nav-overview')).toHaveAttribute('aria-current', 'true');
+});
+
+test('the overview entry stays usable when a method filter empties the sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const openapi = overviewSpec();
+  for (const path of ['/api/orders', '/api/orders/{order}']) {
+    for (const operation of Object.values(openapi.paths[path])) operation['x-documentator-section'] = 'Shop';
+  }
+  openapi.paths['/api/users'].get['x-documentator-section'] = 'Admin';
+  // HEAD exists only in the Admin section, so it empties the Shop sidebar.
+  openapi.paths['/api/users'].head = { ...op('Users', 'Head users'), 'x-documentator-section': 'Admin' };
+  await mount(page, openapi, { hash: '#get-api-orders' });
+
+  await page.locator('[data-method-filter="head"]').click();
+  await expect(page.locator('.nav__empty')).toContainText('No matching endpoints in Shop');
+  const entry = page.locator('.nav-overview');
+  await expect(entry).toBeVisible();
+  await expect(entry).not.toHaveAttribute('aria-current', 'true');
+  const [button, message] = [await entry.boundingBox(), await page.locator('.nav__empty').boundingBox()];
+  expect(button.y + button.height).toBeLessThanOrEqual(message.y);
+
+  await entry.click();
+  await expect(page.locator('.overview__title')).toBeVisible();
+  await expect(entry).toHaveAttribute('aria-current', 'true');
+  await expect(entry).toBeFocused();
+
+  await page.locator('#search').fill('nothing matches this');
+  await expect(page.locator('.nav__empty')).toBeVisible();
+  await expect(entry).toHaveCount(0);
+});
+
+test('opening an overview card focuses the endpoint heading', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, overviewSpec());
+
+  await page.locator('.overview-card', { hasText: 'Users' }).focus();
+  await page.keyboard.press('Enter');
+
+  const heading = page.locator('h1.endpoint__summary');
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveCSS('outline-style', 'none');
+
+  const item = page.locator('.nav-item', { hasText: '/api/orders' }).first();
+  await item.click();
+  await expect(item).toBeFocused();
+});
+
+test('a module that fails to load is reported on the boot screen', async ({ page }) => {
+  const errors = [];
+  page.on('console', message => {
+    // The browser logs the 404 itself; only what the page logs is counted.
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text());
+  });
+  await mount(page, spec(12), {
+    ready: false,
+    beforeGoto: () => page.route('**/docs/assets/overview.js*', route => route.fulfill({ status: 404, body: '' })),
+  });
+
+  await expect(page.locator('.boot__msg')).toHaveText('The API explorer could not load. Try reloading the page.');
+  await expect(page.locator('#app')).toHaveAttribute('data-state', 'error');
+  expect(errors).toHaveLength(1);
+});
+
+test('clicking overview on overview adds no history entry', async ({ page }) => {
+  await mount(page, overviewSpec());
+  const length = () => page.evaluate(() => history.length);
+  const before = await length();
+
+  await page.locator('.nav-overview').click();
+
+  expect(await length()).toBe(before);
+});
+
+for (const [stored, os] of [['dark', 'light'], ['light', 'dark']]) {
+  test(`the canvas takes the stored ${stored} theme before the stylesheet arrives`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: os });
+    await page.addInitScript(theme => localStorage.setItem('documentator:theme', theme), stored);
+    const css = await readFile(resolve(root, 'resources/ui/app.css'), 'utf8');
+    let early = null;
+
+    await mount(page, spec(12), {
+      beforeGoto: () => page.route('**/docs/assets/app.css*', async route => {
+        await new Promise(done => setTimeout(done, 1500));
+        early = await page.evaluate(() => ({
+          styled: Boolean(document.querySelector('link[rel="stylesheet"]').sheet),
+          scheme: getComputedStyle(document.documentElement).colorScheme,
+        }));
+        await route.fulfill({ contentType: 'text/css', body: css });
+      }),
+    });
+
+    expect(early).toEqual({ styled: false, scheme: stored });
+
+    // The toggle's next step keeps the canvas in step with the theme.
+    await page.locator('#themeBtn').click();
+    const applied = await page.locator('html').getAttribute('data-theme');
+    expect(await page.evaluate(() => document.documentElement.style.colorScheme)).toBe(applied);
+  });
+}
