@@ -134,6 +134,7 @@ resource schemas are built.
 | `resources/ui/core.js`                       | Built-in explorer behavior.                                                       |
 | `resources/ui/snippets.js`                   | Request snippet generation.                                                       |
 | `resources/ui/overview.js`                   | Built-in Overview page.                                                           |
+| `resources/ui/webhooks.js`                   | Built-in webhook pages and Callbacks block.                                       |
 | `resources/ui/theme.js`                      | Theme resolution before first paint.                                              |
 | `resources/ui/app.css`                       | Built-in explorer styles.                                                         |
 
@@ -198,6 +199,7 @@ Commands are registered in `src/DocumentatorServiceProvider.php`.
 | Sectioned docs/specs                             | `src/OpenApi/OpenApiSections.php`, `src/Http/Controllers/DocsController.php`, `src/Http/Controllers/OpenApiController.php` |
 | Built-in docs UI                                 | `docs/built-in-ui-code-map.md`, `resources/ui/core.js`, `resources/ui/snippets.js`, `resources/ui/app.css`                 |
 | Explorer theme and Overview page                 | `resources/ui/theme.js`, `resources/ui/overview.js`, `resources/ui/core.js`                                                |
+| Explorer webhooks and callbacks                  | `resources/ui/webhooks.js`, `resources/ui/core.js`, `resources/ui/overview.js`                                             |
 | Explorer brand colours and logo                  | `src/Support/Brand.php`, `src/Support/Color.php`, `resources/views/docs.blade.php`                                         |
 | Scalar UI shell                                  | `resources/views/scalar.blade.php`, `src/Http/Controllers/DocsController.php`                                              |
 | Asset route whitelist                            | `src/DocumentatorServiceProvider.php`, `src/Http/Controllers/AssetController.php`                                          |
