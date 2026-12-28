@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-28
+
 ### Added
 
 - **Light theme.** The built-in explorer has a light theme and a topbar toggle
@@ -643,7 +645,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (with a Scalar driver), Postman export, and the `documentator:generate`,
   `documentator:export` and `documentator:postman` commands.
 
-[Unreleased]: https://github.com/tsitsishvili/documentator/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/tsitsishvili/documentator/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/tsitsishvili/documentator/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/tsitsishvili/documentator/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/tsitsishvili/documentator/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/tsitsishvili/documentator/compare/v2.3.0...v2.4.0
