@@ -535,6 +535,33 @@ test('overview treats spec text as text', async ({ page }) => {
   expect(await page.evaluate(() => window.__xss)).toBeUndefined();
 });
 
+test('an overview card shows the description of its own group version', async ({ page }) => {
+  const versioned = (version, summary) => ({ ...op('Products', summary), 'x-documentator-group-version': version });
+  await mount(page, {
+    openapi: '3.2.0',
+    info: { title: 'Visual API', version: '1.0.0' },
+    tags: [
+      { name: 'Products', description: 'Legacy catalogue.', 'x-documentator-version': 'v1' },
+      { name: 'Products', description: 'New catalogue.', 'x-documentator-version': 'v2' },
+      { name: 'Products', 'x-documentator-version': 'v3' },
+    ],
+    paths: {
+      '/api/v1/products': { get: versioned('v1', 'List products') },
+      '/api/v2/products': { get: versioned('v2', 'List products') },
+      '/api/v3/products': { get: versioned('v3', 'List products') },
+    },
+  });
+
+  const card = version => page.locator('.overview-card').filter({
+    has: page.locator('.overview-card__version', { hasText: version }),
+  });
+
+  await expect(card('v1').locator('.overview-card__desc')).toHaveText('Legacy catalogue.');
+  await expect(card('v2').locator('.overview-card__desc')).toHaveText('New catalogue.');
+  await expect(card('v3')).toHaveCount(1);
+  await expect(card('v3').locator('.overview-card__desc')).toHaveCount(0);
+});
+
 test('overview cards open endpoints and the sidebar entry comes back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mount(page, overviewSpec());

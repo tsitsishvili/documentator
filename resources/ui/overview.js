@@ -46,16 +46,19 @@ export function createOverview(deps) {
             rows + '<button class="btn-ghost" id="overviewAuth" type="button">Authorize</button>') : '';
     }
 
-    function tagDescription(name) {
+    /* Versions of a group share its name, and each has a tag of its own. */
+    function tagDescription(name, version) {
         var tags = Array.isArray(state.spec.tags) ? state.spec.tags : [];
-        var match = tags.filter(function (tag) { return tag && tag.name === name; })[0];
+        var match = tags.filter(function (tag) {
+            return tag && tag.name === name && (tag['x-documentator-version'] || '') === version;
+        })[0];
 
         return (match && match.description) || '';
     }
 
     function card(group) {
         var version = group.version ? '<span class="overview-card__version">' + esc(group.version) + '</span>' : '';
-        var description = tagDescription(group.tag);
+        var description = tagDescription(group.tag, group.version);
         // The card is a button, so Markdown links keep their label only. The input
         // to inline() is escaped first, so the only anchors here are its own.
         var descriptionHtml = description
