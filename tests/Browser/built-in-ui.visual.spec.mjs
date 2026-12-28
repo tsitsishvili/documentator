@@ -5,6 +5,17 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const appUrl = 'http://documentator.test/docs';
+const UI_FILES = {
+  'app.css': 'text/css',
+  'app.js': 'text/javascript',
+  'core.js': 'text/javascript',
+  'overview.js': 'text/javascript',
+  'snippets.js': 'text/javascript',
+  'theme.js': 'text/javascript',
+};
+
+// The existing tests were written against the dark theme.
+test.use({ colorScheme: 'dark' });
 
 function spec(count = 650) {
   const methods = ['get', 'post', 'put', 'patch', 'delete'];
@@ -157,42 +168,35 @@ function querySpec() {
   };
 }
 
-async function mount(page, openapi = spec()) {
-  const [css, js, core, snippets] = await Promise.all([
-    readFile(resolve(root, 'resources/ui/app.css'), 'utf8'),
-    readFile(resolve(root, 'resources/ui/app.js'), 'utf8'),
-    readFile(resolve(root, 'resources/ui/core.js'), 'utf8'),
-    readFile(resolve(root, 'resources/ui/snippets.js'), 'utf8'),
-  ]);
+async function mount(page, openapi = spec(), options = {}) {
+  const {
+    url = appUrl,
+    hash = '',
+    themeDefault = 'auto',
+    headHtml = '',
+    config = {},
+    beforeGoto,
+    ready = true,
+  } = options;
 
   await page.route('http://documentator.test/docs/openapi.json', route => route.fulfill({
     contentType: 'application/json',
     body: JSON.stringify(openapi),
   }));
-  await page.route('http://documentator.test/docs/assets/app.css', route => route.fulfill({
-    contentType: 'text/css',
-    body: css,
-  }));
-  await page.route('http://documentator.test/docs/assets/app.js', route => route.fulfill({
-    contentType: 'text/javascript',
-    body: js,
-  }));
-  await page.route('http://documentator.test/docs/assets/core.js*', route => route.fulfill({
-    contentType: 'text/javascript',
-    body: core,
-  }));
-  await page.route('http://documentator.test/docs/assets/snippets.js*', route => route.fulfill({
-    contentType: 'text/javascript',
-    body: snippets,
-  }));
-  await page.route(appUrl, route => route.fulfill({
+  for (const [name, contentType] of Object.entries(UI_FILES)) {
+    const body = await readFile(resolve(root, 'resources/ui', name), 'utf8');
+    await page.route(`**/docs/assets/${name}*`, route => route.fulfill({ contentType, body }));
+  }
+  await page.route(url, route => route.fulfill({
     contentType: 'text/html',
     body: `<!doctype html>
-      <html lang="en">
+      <html lang="en" data-theme-default="${themeDefault}">
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <script src="/docs/assets/theme.js"></script>
         <link rel="stylesheet" href="/docs/assets/app.css">
+        ${headHtml}
       </head>
       <body>
         <div id="app" data-state="booting">
@@ -202,7 +206,8 @@ async function mount(page, openapi = spec()) {
           window.__DOCUMENTATOR__ = {
             specUrl: '/docs/openapi.json',
             title: 'Visual API',
-            authStorage: 'memory'
+            authStorage: 'memory',
+            ...${JSON.stringify(config)}
           };
         </script>
         <script type="module" src="/docs/assets/app.js"></script>
@@ -210,9 +215,34 @@ async function mount(page, openapi = spec()) {
       </html>`,
   }));
 
-  await page.goto(appUrl);
-  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  await beforeGoto?.();
+  await page.goto(url + hash);
+  if (ready) await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
 }
+
+test('theme follows the OS until the reader picks one', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await mount(page, spec(12));
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('configured default and stored choice beat the OS; a bad stored value is ignored', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await mount(page, spec(12), { themeDefault: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await page.evaluate(() => localStorage.setItem('documentator:theme', 'light'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  await page.evaluate(() => localStorage.setItem('documentator:theme', 'purple'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(() => window.DocumentatorTheme.preference())).toBe('dark');
+});
 
 test('desktop sidebar stays virtualized with hundreds of endpoints', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
@@ -346,3 +376,753 @@ test('live response rendering keeps arbitrary API content inert', async ({ page 
   await expect(page.locator('.response img, .response script')).toHaveCount(0);
   expect(await page.evaluate(() => Boolean(window.__bodyXss || window.__scriptXss || window.__headerXss))).toBe(false);
 });
+
+test('light and dark themes paint different surfaces', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await mount(page, spec(12));
+  const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await expect.poll(bg).toBe('rgb(246, 247, 249)');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(bg).toBe('rgb(17, 20, 27)');
+});
+
+test('an accent override recolours actions but not meaning', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await mount(page, spec(12), {
+    headHtml: '<style>:root,:root[data-theme]{--accent:#e11d48;--accent-2:#e11d48;--on-accent:#ffffff}</style>',
+  });
+  await page.locator('.nav-item').first().click();
+  const style = (selector, prop, pseudo) => page.evaluate(
+    ([s, p, ps]) => getComputedStyle(document.querySelector(s), ps || null)[p], [selector, prop, pseudo]);
+
+  expect(await style('#send', 'backgroundImage')).toContain('rgb(225, 29, 72)');
+  expect(await style('#send', 'color')).toBe('rgb(255, 255, 255)');
+  expect(await style('.nav-item[aria-current="true"]', 'backgroundImage', '::before')).toContain('rgb(225, 29, 72)');
+  expect(await style('.nav-item .method.m-post', 'color')).toBe('rgb(77, 141, 255)');
+  expect(await style('.row__type b', 'color')).toBe('rgb(106, 163, 255)');
+});
+
+test('theme toggle cycles, survives reload, and carries across section paths', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await mount(page, spec(12));
+  const btn = page.locator('#themeBtn');
+  await expect(btn).toHaveAttribute('aria-label', 'Theme: Auto');
+
+  await btn.click();
+  await expect(btn).toHaveAttribute('aria-label', 'Theme: Light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  // A live OS change must not override the reader's pick. The emulation is
+  // already dark, so go through light to make the change to dark a real one.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.evaluate(() => {
+    window.__osWentDark = false;
+    window.matchMedia('(prefers-color-scheme: light)')
+      .addEventListener('change', e => { window.__osWentDark = !e.matches; });
+  });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(() => page.evaluate(() => window.__osWentDark)).toBe(true);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  await page.reload();
+  await expect(page.locator('#themeBtn')).toHaveAttribute('aria-label', 'Theme: Light');
+
+  await mount(page, spec(12), { url: 'http://documentator.test/docs/api' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  await page.locator('#themeBtn').click();
+  await expect(page.locator('#themeBtn')).toHaveAttribute('aria-label', 'Theme: Dark');
+  await page.locator('#themeBtn').click();
+  await expect(page.locator('#themeBtn')).toHaveAttribute('aria-label', 'Theme: Auto');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('theme still works when storage is blocked', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fail = () => { throw new Error('blocked'); };
+    Storage.prototype.getItem = fail;
+    Storage.prototype.setItem = fail;
+  });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await mount(page, spec(12));
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await page.locator('#themeBtn').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('a shell without the theme script loads dark with no toggle', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await mount(page, spec(12), {
+    beforeGoto: () => page.route('**/docs/assets/theme.js*', route => route.fulfill({ status: 404, body: '' })),
+  });
+
+  await expect(page.locator('#themeBtn')).toHaveCount(0);
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(17, 20, 27)');
+  expect(errors).toEqual([]);
+});
+
+test('a configured logo replaces the mark and follows the theme', async ({ page }) => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>';
+  await page.route('**/brand/*.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: svg }));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await mount(page, spec(12), { config: { logo: '/brand/light.svg', logoDark: '/brand/dark.svg' } });
+
+  const visible = page.locator('.topbar__logo:visible');
+  await expect(visible).toHaveCount(1);
+  await expect(visible).toHaveAttribute('src', '/brand/light.svg');
+  await expect(page.locator('.topbar__brand b')).toHaveCount(0);
+  await expect(page.locator('.topbar__brand')).toContainText('Visual API');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('.topbar__logo:visible')).toHaveAttribute('src', '/brand/dark.svg');
+});
+
+test('without a logo the brace mark stays', async ({ page }) => {
+  await mount(page, spec(12));
+  await expect(page.locator('.topbar__brand b')).toHaveText('{ }');
+  await expect(page.locator('.topbar__logo')).toHaveCount(0);
+});
+
+const op = (tag, summary) => ({ tags: [tag], summary, responses: { 200: { description: 'OK' } } });
+
+function overviewSpec() {
+  return {
+    openapi: '3.2.0',
+    info: {
+      title: 'Visual API', version: '1.0.0',
+      description: 'Storefront **API**.\n\n<img src=x onerror="window.__xss=1">',
+    },
+    servers: [{ url: 'https://api.example.test', description: 'Production <b>live</b>' }],
+    tags: [{ name: 'Orders', description: 'Checkout <i>and</i> orders.' }, { name: 'Users' }],
+    components: { securitySchemes: { default: { type: 'http', scheme: 'bearer' } } },
+    paths: {
+      '/api/orders': { get: op('Orders', 'List orders'), post: op('Orders', 'Create order') },
+      '/api/orders/{order}': { put: op('Orders', 'Replace order'), patch: op('Orders', 'Update order'), delete: op('Orders', 'Delete order') },
+      '/api/users': { get: op('Users', 'List users') },
+    },
+  };
+}
+
+test('overview is the landing page', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, overviewSpec());
+
+  await expect(page.locator('.overview__title')).toHaveText('Visual API');
+  await expect(page.locator('.overview__version')).toContainText('1.0.0');
+  await expect(page.locator('.overview__desc strong')).toHaveText('API');
+  await expect(page.locator('.overview__server')).toContainText('https://api.example.test');
+  await expect(page.locator('.overview__scheme')).toHaveCount(1);
+  await expect(page.locator('.overview__scheme')).toContainText('Authorization header');
+  await expect(page.locator('.overview-card')).toHaveCount(2);
+  await expect(page.locator('.overview-card').first()).toContainText('Orders');
+  await expect(page.locator('.overview-card').first().locator('.overview-card__count')).toHaveText('5 endpoints');
+
+  await expect(page.locator('.nav-overview')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('#console')).toBeHidden();
+  await expect(page.locator('#topbarTry')).toBeHidden();
+  await expect(page.locator('.layout')).toHaveAttribute('data-view', 'overview');
+});
+
+test('overview treats spec text as text', async ({ page }) => {
+  await mount(page, overviewSpec());
+  await expect(page.locator('.overview img, .overview b, .overview i')).toHaveCount(0);
+  await expect(page.locator('.overview__server')).toContainText('<b>live</b>');
+  expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+});
+
+test('overview cards open endpoints and the sidebar entry comes back', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, overviewSpec());
+
+  await page.locator('.overview-card', { hasText: 'Users' }).click();
+  await expect(page.locator('.endpoint__summary')).toHaveText('List users');
+  await expect(page.locator('#console')).toBeVisible();
+  await expect(page.locator('.layout')).toHaveAttribute('data-view', 'endpoint');
+
+  await page.goBack();
+  await expect(page.locator('.overview__title')).toBeVisible();
+  await expect(page.locator('.nav-overview')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('.nav-item[aria-current]')).toHaveCount(0);
+
+  await page.locator('.overview-card', { hasText: 'Users' }).click();
+  await expect(page.locator('.nav-item[aria-current]')).toHaveCount(1);
+
+  await page.locator('.nav-overview').click();
+  await expect(page.locator('.nav-item[aria-current]')).toHaveCount(0);
+  await expect(page.locator('.overview__title')).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('#overview');
+
+  await page.locator('#overviewAuth').click();
+  await expect(page.locator('#authModal')).toBeVisible();
+});
+
+test('overview ignores the method filter and hides while searching', async ({ page }) => {
+  await mount(page, overviewSpec());
+  await page.locator('[data-method-filter="delete"]').click();
+  await expect(page.locator('.overview-card')).toHaveCount(2);
+
+  await page.locator('#search').fill('users');
+  await expect(page.locator('.nav-overview')).toHaveCount(0);
+});
+
+test('an unknown hash and a sparse spec both land on overview', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await mount(page, { openapi: '3.2.0', info: { title: 'Bare API' }, paths: {} }, { hash: '#nope' });
+
+  await expect(page.locator('.overview__title')).toHaveText('Bare API');
+  await expect(page.locator('.overview__desc, .overview__auth, .overview__groups, .overview__version')).toHaveCount(0);
+  await expect(page.locator('.overview__server')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('overview fills a narrow window without overflowing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page, overviewSpec());
+
+  const doc = await page.locator('#doc').boundingBox();
+  expect(doc.width).toBe(390);
+  expect(await page.locator('#doc').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+});
+
+test('switching section on the overview stays there', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const openapi = overviewSpec();
+  openapi.paths['/api/users'].get['x-documentator-section'] = 'Admin';
+  for (const path of ['/api/orders', '/api/orders/{order}']) {
+    for (const operation of Object.values(openapi.paths[path])) operation['x-documentator-section'] = 'Shop';
+  }
+  await mount(page, openapi);
+  await expect(page.locator('.overview-card__name')).toHaveText(['Orders']);
+
+  await page.locator('#sectionFilter').selectOption('Admin');
+  await expect(page.locator('.overview-card__name')).toHaveText(['Users']);
+  await expect(page.locator('.layout')).toHaveAttribute('data-view', 'overview');
+});
+
+test('overview says where an apiKey is sent', async ({ page }) => {
+  const openapi = overviewSpec();
+  openapi.components.securitySchemes = { tenant: { type: 'apiKey', in: 'header', name: 'X-Tenant' } };
+  await mount(page, openapi);
+
+  await expect(page.locator('.overview__scheme')).toContainText('X-Tenant');
+  await expect(page.locator('.overview__scheme')).not.toContainText('Authorization header');
+});
+
+for (const hash of ['#constructor', '#__proto__']) {
+  test(`an unknown hash named like an object member (${hash}) lands on overview`, async ({ page }) => {
+    await mount(page, overviewSpec(), { hash });
+
+    await expect(page.locator('.overview__title')).toBeVisible();
+    await expect(page.locator('.layout')).toHaveAttribute('data-view', 'overview');
+  });
+}
+
+test('overview Authorize button hovers in the accent colour', async ({ page }) => {
+  await mount(page, overviewSpec());
+  const accent = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = 'var(--accent-fg)';
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+
+  const button = page.locator('#overviewAuth');
+  await button.hover();
+  await expect(button).toHaveCSS('border-top-color', accent);
+  await expect(button).toHaveCSS('color', accent);
+});
+
+const topbarProblems = page => page.evaluate(() => {
+  const problems = [];
+  // A control wraps when any single text node inside it spans more than one line.
+  const wraps = el => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const tops = new Set([...range.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top)));
+      if (tops.size > 1) return true;
+    }
+    return false;
+  };
+  const shown = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+
+  document.querySelectorAll('.topbar__actions > *, .topbar__brand, .topbar__version').forEach(el => {
+    if (shown(el) && wraps(el)) problems.push('wraps: ' + (el.id || el.className));
+  });
+
+  const meta = document.querySelector('.topbar__meta');
+  if (meta && shown(meta)) {
+    // The lead group (count and active filter) is never clipped.
+    meta.querySelectorAll('.topbar__lead > *').forEach(el => {
+      if (!shown(el)) return;
+      const r = el.getBoundingClientRect();
+      const box = meta.getBoundingClientRect();
+      if (r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.right > window.innerWidth + 0.5) {
+        problems.push('lead clipped: ' + el.textContent);
+      }
+    });
+    // The other pills are either wholly inside their row or wholly out of it.
+    const row = meta.querySelector('.topbar__pills');
+    const title = document.querySelector('.topbar__title');
+    if (row && shown(row)) {
+      const box = row.getBoundingClientRect();
+      row.querySelectorAll('.topbar__method').forEach(pill => {
+        const r = pill.getBoundingClientRect();
+        if (r.top >= box.bottom || r.bottom <= box.top) return;
+        if (r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5) {
+          problems.push('clipped: ' + pill.textContent);
+        } else if (title.scrollWidth > title.clientWidth && !pill.matches(':focus-visible')) {
+          problems.push('title truncated while a pill shows: ' + pill.textContent);
+        }
+      });
+    }
+  }
+
+  const actions = document.querySelector('.topbar__actions').getBoundingClientRect();
+  if (actions.right > window.innerWidth + 0.5) problems.push('actions overflow the viewport');
+
+  const brand = document.querySelector('.topbar__brand');
+  if (shown(brand)) {
+    const box = brand.getBoundingClientRect();
+    const mark = [...brand.querySelectorAll('b, .topbar__logo')].find(shown);
+    const r = mark.getBoundingClientRect();
+    if (r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.right > window.innerWidth + 0.5) problems.push('mark clipped');
+  }
+
+  return problems;
+});
+
+// Whether a pill (or the count) lies fully inside the part of the row that can show it.
+const insideRow = locator => locator.evaluate(el => {
+  const box = (el.closest('.topbar__pills') || el.closest('.topbar__meta')).getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  return r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5
+    && r.right <= window.innerWidth + 0.5;
+});
+
+const longTitleSpec = () => {
+  const wide = overviewSpec();
+  wide.info.title = 'Acme Storefront Platform API';
+  return wide;
+};
+
+for (const width of [390, 700, 821, 1024, 1180, 1211, 1280, 1440]) {
+  test(`topbar holds one line at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await mount(page, longTitleSpec());
+    expect(await topbarProblems(page)).toEqual([]);
+    if (width === 1440) {
+      const pills = page.locator('.topbar__method');
+      await expect(pills).toHaveCount(5);
+      for (const pill of await pills.all()) expect(await insideRow(pill)).toBe(true);
+    }
+
+    if (width > 820) {
+      await page.locator('.nav-item').first().click();
+    } else {
+      // The sidebar is off-canvas here, so open the endpoint from its hash.
+      await page.goto('about:blank');
+      await mount(page, longTitleSpec(), { hash: '#get-api-orders' });
+      await expect(page.locator('#topbarTry')).toBeVisible();
+    }
+    expect(await topbarProblems(page)).toEqual([]);
+  });
+}
+
+test('the active method filter stays reachable on a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 860 });
+  await page.addInitScript(() => localStorage.setItem('documentator:/docs:method', 'delete'));
+  await mount(page, overviewSpec());
+
+  const active = page.locator('.topbar__method.is-active');
+  await expect(active).toBeVisible();
+  await expect(page.locator('.topbar__method:visible')).toHaveCount(1);
+  await active.click();
+  await expect(page.locator('.topbar__method.is-active')).toHaveCount(0);
+});
+
+for (const width of [320, 375, 390, 821]) {
+  test(`an active method filter fits the topbar at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await page.addInitScript(() => localStorage.setItem('documentator:/docs:method', 'delete'));
+    await mount(page, longTitleSpec(), { hash: '#get-api-orders' });
+
+    const meta = await page.locator('.topbar__meta').boundingBox();
+    const pill = await page.locator('.topbar__method.is-active').boundingBox();
+    expect(pill.x + pill.width).toBeLessThanOrEqual(meta.x + meta.width + 0.5);
+    expect(pill.y + pill.height).toBeLessThanOrEqual(meta.y + meta.height + 0.5);
+    const actions = await page.locator('.topbar__actions').boundingBox();
+    expect(actions.x + actions.width).toBeLessThanOrEqual(width + 0.5);
+  });
+}
+
+test('a long title is ellipsized and a short one leaves no gap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const short = overviewSpec();
+  short.info.title = 'API';
+  await mount(page, short);
+  expect((await page.locator('.topbar__brand').boundingBox()).width).toBeLessThan(100);
+
+  await page.goto('about:blank');
+  await mount(page, longTitleSpec(), { hash: '#get-api-orders' });
+  const title = page.locator('.topbar__title');
+  await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+  expect(await title.evaluate(el => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+});
+
+test('Authorize shows only its lock at phone widths', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page, overviewSpec());
+
+  const button = page.locator('#authBtn');
+  await expect(button.locator('.topbar__auth-icon')).toBeVisible();
+  await expect(button.locator('.topbar__auth-label')).toBeHidden();
+  expect(await button.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(button).toHaveAccessibleName(/Authorize/);
+
+  await button.click();
+  await page.locator('#authModal [data-auth-scheme]').fill('token');
+  await page.locator('#authModal .btn-primary').click();
+  await expect(button).toHaveAccessibleName('Authorized');
+  await expect(button.locator('.topbar__auth-label')).toBeHidden();
+
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await expect(button.locator('.topbar__auth-label')).toHaveText('Authorized');
+  await expect(button.locator('.topbar__auth-label')).toBeVisible();
+});
+
+test('theme toggle is a touch target at phone widths', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page, overviewSpec());
+
+  const box = await page.locator('#themeBtn').boundingBox();
+  expect(box.width).toBeGreaterThanOrEqual(38);
+  expect(box.height).toBeGreaterThanOrEqual(38);
+});
+
+for (const [width, cap] of [[1440, 180], [390, 96]]) {
+  test(`a wide logo is capped at ${cap}px on a ${width}px window`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await page.route('**/brand/wide.svg', route => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="40"><rect width="400" height="40" fill="#888"/></svg>',
+    }));
+    await mount(page, longTitleSpec(), { config: { logo: '/brand/wide.svg' }, hash: '#get-api-orders' });
+
+    const logo = page.locator('.topbar__logo:visible');
+    await expect(logo).toHaveCount(1);
+    await expect.poll(() => logo.evaluate(el => el.naturalWidth)).toBe(400);
+    expect((await logo.boundingBox()).width).toBeLessThanOrEqual(cap);
+    await expect(logo).toHaveCSS('object-fit', 'contain');
+    const actions = await page.locator('.topbar__actions').boundingBox();
+    expect(actions.x + actions.width).toBeLessThanOrEqual(width + 0.5);
+  });
+}
+
+for (const [state, hash] of [['overview', ''], ['an endpoint', '#get-api-orders']]) {
+  test(`every method filter is reachable by keyboard when pills are dropped (${state})`, async ({ page }) => {
+    await page.setViewportSize({ width: 821, height: 860 });
+    const openapi = longTitleSpec();
+    for (const method of ['query', 'head', 'options']) openapi.paths['/api/users'][method] = op('Users', `${method} users`);
+    await mount(page, openapi, { hash });
+
+    const pills = page.locator('.topbar__method');
+    const count = page.locator('.topbar__lead > span:first-child');
+    const positions = () => pills.evaluateAll(all => all.map(el => [el.offsetLeft, el.offsetTop]));
+
+    const total = await pills.count();
+    let dropped = 0;
+    for (let i = 0; i < total; i += 1) if (!await insideRow(pills.nth(i))) dropped += 1;
+    expect(dropped).toBeGreaterThan(0);
+    const before = await positions();
+
+    for (let i = 0; i < total; i += 1) {
+      const pill = pills.nth(i);
+      for (let presses = 0; presses < 5 && !await pill.evaluate(el => el === document.activeElement); presses += 1) {
+        await page.keyboard.press('Tab');
+      }
+      await expect(pill).toBeFocused();
+      expect(await insideRow(pill), `pill ${i} is visible`).toBe(true);
+      expect(await insideRow(count), `count is visible on pill ${i}`).toBe(true);
+      expect(await page.locator('.topbar__meta').evaluate(el => [el.scrollLeft, el.scrollTop])).toEqual([0, 0]);
+      expect(await topbarProblems(page)).toEqual([]);
+    }
+
+    await page.keyboard.press('Tab');
+    expect(await topbarProblems(page)).toEqual([]);
+    expect(await positions()).toEqual(before);
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(pills.nth(total - 1)).toBeFocused();
+    // By method, because activating a pill moves it to the front of the row.
+    const method = await pills.nth(total - 1).getAttribute('data-method-filter');
+    const last = page.locator(`[data-method-filter="${method}"]`);
+    await page.keyboard.press('Enter');
+    await expect(last).toHaveClass(/is-active/);
+  });
+}
+
+for (const width of [700, 821, 1024]) {
+  test(`the active filter stays visible on a large API at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await page.addInitScript(() => localStorage.setItem('documentator:/docs:method', 'delete'));
+    // A long title and an Authorize button, so the row is as squeezed as it gets.
+    const large = spec(1200);
+    large.info.title = 'Acme Storefront Platform API';
+    large.components = { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } };
+
+    for (const hash of ['', '#get-api-items-5']) {
+      await page.goto('about:blank');
+      await mount(page, large, { hash });
+      if (hash) await expect(page.locator('.layout')).toHaveAttribute('data-view', 'endpoint');
+
+      const active = page.locator('.topbar__method.is-active');
+      await expect(active).toBeVisible();
+      expect(await insideRow(active)).toBe(true);
+      expect(await topbarProblems(page)).toEqual([]);
+      const mark = await page.locator('.topbar__brand b').boundingBox();
+      const brand = await page.locator('.topbar__brand').boundingBox();
+      expect(mark.x).toBeGreaterThanOrEqual(0);
+      expect(mark.x + mark.width).toBeLessThanOrEqual(Math.min(width, brand.x + brand.width) + 0.5);
+    }
+  });
+}
+
+test('keyboard focus does not displace the active filter', async ({ page }) => {
+  await page.setViewportSize({ width: 821, height: 860 });
+  await page.addInitScript(() => localStorage.setItem('documentator:/docs:method', 'delete'));
+  const openapi = longTitleSpec();
+  for (const method of ['query', 'head', 'options']) openapi.paths['/api/users'][method] = op('Users', `${method} users`);
+  await mount(page, openapi, { hash: '#get-api-orders' });
+
+  const other = page.locator('[data-method-filter="options"]');
+  expect(await insideRow(other)).toBe(false);
+  for (let presses = 0; presses < 12 && !await other.evaluate(el => el === document.activeElement); presses += 1) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(other).toBeFocused();
+  expect(await insideRow(other)).toBe(true);
+  expect(await insideRow(page.locator('.topbar__method.is-active'))).toBe(true);
+  expect(await insideRow(page.locator('.topbar__lead > span:first-child'))).toBe(true);
+});
+
+for (const [width, filter] of [[390, null], [390, 'delete'], [320, null]]) {
+  test(`a wide logo is not clipped at ${width}px${filter ? ' with a filter' : ''}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    if (filter) await page.addInitScript(method => localStorage.setItem('documentator:/docs:method', method), filter);
+    await page.route('**/brand/wide.svg', route => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="40"><rect width="400" height="40" fill="#888"/></svg>',
+    }));
+    await mount(page, longTitleSpec(), { config: { logo: '/brand/wide.svg' }, hash: '#get-api-orders' });
+
+    const logo = page.locator('.topbar__logo:visible');
+    await expect.poll(() => logo.evaluate(el => el.naturalWidth)).toBe(400);
+    const image = await logo.boundingBox();
+    const brand = await page.locator('.topbar__brand').boundingBox();
+    expect(image.x + image.width).toBeLessThanOrEqual(brand.x + brand.width + 0.5);
+    expect(image.width).toBeGreaterThanOrEqual(24);
+    expect(await topbarProblems(page)).toEqual([]);
+  });
+}
+
+test('the widest filter label keeps the actions on a 375px screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.addInitScript(() => localStorage.setItem('documentator:/docs:method', 'options'));
+  const openapi = longTitleSpec();
+  for (let i = 0; i < 200; i += 1) openapi.paths[`/api/extra/${i}`] = { options: op('Users', `Extra ${i}`) };
+  await mount(page, openapi, { hash: '#get-api-orders' });
+
+  await expect(page.locator('.topbar__method.is-active')).toHaveText('OPTIONS 200');
+  expect(await insideRow(page.locator('.topbar__method.is-active'))).toBe(true);
+  expect(await topbarProblems(page)).toEqual([]);
+});
+
+// Contrast as painted: translucent colours are composited over what lies beneath.
+const hoverContrast = locator => locator.evaluate(async el => {
+  await Promise.all(el.getAnimations().map(animation => animation.finished));
+  const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const paint = colours => {
+    for (const colour of ['#fff', ...colours]) {
+      context.fillStyle = colour;
+      context.fillRect(0, 0, 1, 1);
+    }
+    return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const luminance = rgb => rgb
+    .map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => {
+    const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  const beneath = [];
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    beneath.unshift(getComputedStyle(node).backgroundColor);
+  }
+  const style = getComputedStyle(el);
+  const fill = [...beneath, style.backgroundColor];
+
+  return {
+    hovered: el.matches(':hover'),
+    label: ratio(paint([...fill, style.color]), paint(fill)),
+    border: ratio(paint([...fill, style.borderTopColor]), paint(beneath)),
+  };
+});
+
+// The exact output of Brand::fromConfig(['accent' => '#e11d48'])->css().
+const roseBrandCss = ':root,:root[data-theme]{--accent:#e11d48;--accent-2:#e11d48;--on-accent:#ffffff;'
+  + '--accent-soft:color-mix(in srgb,var(--accent) 16%,transparent);'
+  + '--accent-2-soft:color-mix(in srgb,var(--accent-2) 16%,transparent)}'
+  + ':root:not([data-theme="light"]){--accent-fg:#e35b7b;--glow:225, 29, 72}'
+  + ':root[data-theme="light"]{--accent-fg:#cd1d45}';
+
+for (const [name, headHtml] of [['unbranded', ''], ['with a rose brand', `<style>${roseBrandCss}</style>`]]) {
+  test(`light hover states keep their contrast ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.route('http://documentator.test/api/unsafe', route => route.fulfill({
+      contentType: 'application/json',
+      body: '{"data":{"id":1}}',
+    }));
+    await mount(page, hostileResponseSpec(), { headHtml });
+    await page.locator('.nav-item').first().click();
+    await page.locator('#send').click();
+
+    for (const selector of ['.response__copy', '.snippet__copy', '.response__tree-action', '.clear-request']) {
+      const control = page.locator(selector).first();
+      await control.hover();
+      const measured = await hoverContrast(control);
+
+      expect(measured.hovered, `${selector} is hovered`).toBe(true);
+      expect.soft(measured.label, `${selector} label`).toBeGreaterThanOrEqual(4.5);
+      expect.soft(measured.border, `${selector} border`).toBeGreaterThanOrEqual(3);
+    }
+  });
+}
+
+for (const hash of ['#%', '#%E0%A4%A']) {
+  test(`a malformed hash (${hash}) lands on overview`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await mount(page, overviewSpec(), { hash, ready: false });
+
+    await expect(page.locator('#app')).toHaveAttribute('data-state', 'ready');
+    await expect(page.locator('.overview__title')).toHaveText('Visual API');
+    expect(errors).toEqual([]);
+  });
+}
+
+test('the overview entry stays when the spec has no endpoints', async ({ page }) => {
+  await mount(page, { openapi: '3.2.0', info: { title: 'Bare API' }, paths: {} });
+
+  await expect(page.locator('.nav__empty')).toBeVisible();
+  await expect(page.locator('.nav-overview')).toBeVisible();
+  await expect(page.locator('.nav-overview')).toHaveAttribute('aria-current', 'true');
+});
+
+test('the overview entry stays usable when a method filter empties the sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const openapi = overviewSpec();
+  for (const path of ['/api/orders', '/api/orders/{order}']) {
+    for (const operation of Object.values(openapi.paths[path])) operation['x-documentator-section'] = 'Shop';
+  }
+  openapi.paths['/api/users'].get['x-documentator-section'] = 'Admin';
+  // HEAD exists only in the Admin section, so it empties the Shop sidebar.
+  openapi.paths['/api/users'].head = { ...op('Users', 'Head users'), 'x-documentator-section': 'Admin' };
+  await mount(page, openapi, { hash: '#get-api-orders' });
+
+  await page.locator('[data-method-filter="head"]').click();
+  await expect(page.locator('.nav__empty')).toContainText('No matching endpoints in Shop');
+  const entry = page.locator('.nav-overview');
+  await expect(entry).toBeVisible();
+  await expect(entry).not.toHaveAttribute('aria-current', 'true');
+  const [button, message] = [await entry.boundingBox(), await page.locator('.nav__empty').boundingBox()];
+  expect(button.y + button.height).toBeLessThanOrEqual(message.y);
+
+  await entry.click();
+  await expect(page.locator('.overview__title')).toBeVisible();
+  await expect(entry).toHaveAttribute('aria-current', 'true');
+  await expect(entry).toBeFocused();
+
+  await page.locator('#search').fill('nothing matches this');
+  await expect(page.locator('.nav__empty')).toBeVisible();
+  await expect(entry).toHaveCount(0);
+});
+
+test('opening an overview card focuses the endpoint heading', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, overviewSpec());
+
+  await page.locator('.overview-card', { hasText: 'Users' }).focus();
+  await page.keyboard.press('Enter');
+
+  const heading = page.locator('h1.endpoint__summary');
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveCSS('outline-style', 'none');
+
+  const item = page.locator('.nav-item', { hasText: '/api/orders' }).first();
+  await item.click();
+  await expect(item).toBeFocused();
+});
+
+test('a module that fails to load is reported on the boot screen', async ({ page }) => {
+  const errors = [];
+  page.on('console', message => {
+    // The browser logs the 404 itself; only what the page logs is counted.
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text());
+  });
+  await mount(page, spec(12), {
+    ready: false,
+    beforeGoto: () => page.route('**/docs/assets/overview.js*', route => route.fulfill({ status: 404, body: '' })),
+  });
+
+  await expect(page.locator('.boot__msg')).toHaveText('The API explorer could not load. Try reloading the page.');
+  await expect(page.locator('#app')).toHaveAttribute('data-state', 'error');
+  expect(errors).toHaveLength(1);
+});
+
+test('clicking overview on overview adds no history entry', async ({ page }) => {
+  await mount(page, overviewSpec());
+  const length = () => page.evaluate(() => history.length);
+  const before = await length();
+
+  await page.locator('.nav-overview').click();
+
+  expect(await length()).toBe(before);
+});
+
+for (const [stored, os] of [['dark', 'light'], ['light', 'dark']]) {
+  test(`the canvas takes the stored ${stored} theme before the stylesheet arrives`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: os });
+    await page.addInitScript(theme => localStorage.setItem('documentator:theme', theme), stored);
+    const css = await readFile(resolve(root, 'resources/ui/app.css'), 'utf8');
+    let early = null;
+
+    await mount(page, spec(12), {
+      beforeGoto: () => page.route('**/docs/assets/app.css*', async route => {
+        await new Promise(done => setTimeout(done, 1500));
+        early = await page.evaluate(() => ({
+          styled: Boolean(document.querySelector('link[rel="stylesheet"]').sheet),
+          scheme: getComputedStyle(document.documentElement).colorScheme,
+        }));
+        await route.fulfill({ contentType: 'text/css', body: css });
+      }),
+    });
+
+    expect(early).toEqual({ styled: false, scheme: stored });
+
+    // The toggle's next step keeps the canvas in step with the theme.
+    await page.locator('#themeBtn').click();
+    const applied = await page.locator('html').getAttribute('data-theme');
+    expect(await page.evaluate(() => document.documentElement.style.colorScheme)).toBe(applied);
+  });
+}

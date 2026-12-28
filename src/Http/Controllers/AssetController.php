@@ -17,6 +17,8 @@ final class AssetController
         'core.js' => 'text/javascript; charset=utf-8',
         'app.js' => 'text/javascript; charset=utf-8',
         'snippets.js' => 'text/javascript; charset=utf-8',
+        'overview.js' => 'text/javascript; charset=utf-8',
+        'theme.js' => 'text/javascript; charset=utf-8',
     ];
 
     public function show(string $asset): Response

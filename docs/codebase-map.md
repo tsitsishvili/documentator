@@ -133,6 +133,8 @@ resource schemas are built.
 | `resources/ui/app.js`                        | Built-in UI entrypoint.                                                           |
 | `resources/ui/core.js`                       | Built-in explorer behavior.                                                       |
 | `resources/ui/snippets.js`                   | Request snippet generation.                                                       |
+| `resources/ui/overview.js`                   | Built-in Overview page.                                                           |
+| `resources/ui/theme.js`                      | Theme resolution before first paint.                                              |
 | `resources/ui/app.css`                       | Built-in explorer styles.                                                         |
 
 See `docs/built-in-ui-code-map.md` for a deeper UI-only map.
@@ -150,13 +152,15 @@ Commands are registered in `src/DocumentatorServiceProvider.php`.
 | `documentator:check`    | `src/Commands/CheckCommand.php`    | Audits docs quality, validates the emitted OpenAPI shape, suggests hidden routes, and detects drift against a committed spec. |
 | `documentator:explain`  | `src/Commands/ExplainCommand.php`  | Shows which extraction strategies inferred or overrode every documented facet for one operation.                       |
 
-## Postman And Validation Support
+## Postman, Validation And Branding Support
 
 | File                               | Purpose                                                                                                                          |
 |------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
 | `src/Postman/PostmanGenerator.php` | Converts OpenAPI operations into Postman Collection v2.1 folders, requests, variables, auth, query/path params, and JSON bodies. |
 | `src/Support/OpenApiValidator.php` | Lightweight OpenAPI sanity checker used by `documentator:check`.                                                                 |
 | `src/Support/OpenApiDiff.php`      | Human-readable OpenAPI diff used for drift checks.                                                                               |
+| `src/Support/Brand.php`            | Reads `ui.brand` config and builds the accent CSS, logo and favicon paths for the docs shell.                                    |
+| `src/Support/Color.php`            | Hex colour normalising, mixing, luminance and contrast used by `Brand`.                                                          |
 
 ## Runtime Contract Verification
 
@@ -193,6 +197,8 @@ Commands are registered in `src/DocumentatorServiceProvider.php`.
 | Generated examples                               | `src/OpenApi/SchemaSampler.php`, `src/OpenApi/OpenApiGenerator.php`                                                        |
 | Sectioned docs/specs                             | `src/OpenApi/OpenApiSections.php`, `src/Http/Controllers/DocsController.php`, `src/Http/Controllers/OpenApiController.php` |
 | Built-in docs UI                                 | `docs/built-in-ui-code-map.md`, `resources/ui/core.js`, `resources/ui/snippets.js`, `resources/ui/app.css`                 |
+| Explorer theme and Overview page                 | `resources/ui/theme.js`, `resources/ui/overview.js`, `resources/ui/core.js`                                                |
+| Explorer brand colours and logo                  | `src/Support/Brand.php`, `src/Support/Color.php`, `resources/views/docs.blade.php`                                         |
 | Scalar UI shell                                  | `resources/views/scalar.blade.php`, `src/Http/Controllers/DocsController.php`                                              |
 | Asset route whitelist                            | `src/DocumentatorServiceProvider.php`, `src/Http/Controllers/AssetController.php`                                          |
 | Cached spec generation                           | `src/Commands/GenerateCommand.php`, `src/Http/Controllers/OpenApiController.php`                                           |
@@ -217,6 +223,7 @@ Commands are registered in `src/DocumentatorServiceProvider.php`.
 | Commands, validation, drift              | `tests/Feature/CheckCommandTest.php`, `tests/Feature/OpenApiDiffTest.php`                                                                                        |
 | Runtime response contracts               | `tests/Feature/ContractVerificationTest.php`                                                                                                                   |
 | Docs UI and assets                       | `tests/Feature/DocsUiTest.php`, `tests/Browser/built-in-ui.visual.spec.mjs`                                                                                      |
+| Explorer branding and theme tokens       | `tests/Feature/BrandTest.php`, `tests/Feature/ColorTest.php`, `tests/Feature/ThemeTokensTest.php`                                                                |
 | Postman export                           | `tests/Feature/PostmanTest.php`                                                                                                                                  |
 | Packaging                                | `tests/Feature/PackagingTest.php`, `tests/Feature/PackageImprovementsTest.php`                                                                                   |
 | Scramble comparison/parity               | `tests/Feature/ScrambleParityTest.php`                                                                                                                           |
@@ -227,7 +234,7 @@ Commands are registered in `src/DocumentatorServiceProvider.php`.
 composer test
 composer analyse
 composer lint:test
-node --check resources/ui/app.js resources/ui/core.js resources/ui/snippets.js
+ls resources/ui/*.js | xargs -n1 node --check
 npm run test:browser
 ```
 
