@@ -12,9 +12,10 @@ descriptions, and try requests live.
 - **Inference first, overrides last** — FormRequests, inline validation, Data
   objects, Resources, Eloquent models, return statements and PHPDoc do the heavy
   lifting; PHP attributes refine or replace anything.
-- **Built-in explorer** — a dark "Aurora" UI with no external assets, route
-  sections, filters, a request playground, auth, snippets and a readable
-  response viewer. Or switch to [Scalar](https://scalar.com).
+- **Built-in explorer** — a light and dark UI with no external assets,
+  optional logo and accent colour, an overview page, route sections, filters,
+  a request playground, auth, snippets, a readable response viewer, and pages
+  for webhooks and callbacks. Or switch to [Scalar](https://scalar.com).
 - **Standard output** — a plain OpenAPI 3.2 document other tools can consume,
   with response schemas shared by multiple operations hoisted into
   `components/schemas`, including body-bearing HTTP `QUERY` operations.
@@ -24,7 +25,9 @@ descriptions, and try requests live.
 
 Requires PHP 8.3+ and Laravel 13. For Laravel 12 or PHP 8.2, use Documentator 2.x.
 
-![Documentator built-in API explorer showing endpoint navigation, inferred parameters, response schemas, and a request playground](docs/images/documentator-ui.jpg)
+![Documentator built-in explorer in the dark theme: the POST /api/orders endpoint selected in the sidebar, its documentation with its parameters and request body, and the request panel](docs/images/documentator-ui.jpg)
+
+![The same POST /api/orders page of the built-in explorer in the light theme](docs/images/documentator-ui-light.jpg)
 
 ## Installation
 
@@ -242,6 +245,11 @@ authenticated opt out automatically and stay public.
 
 ## Trying requests
 
+The built-in explorer opens on an **Overview** page with the API's description,
+servers, authentication schemes, endpoint groups and webhook events; `#overview`
+or the sidebar entry brings it back. The topbar toggle switches the theme between
+**Auto**, **Light** and **Dark**, and the choice is remembered in the browser.
+
 The built-in explorer can call your API live, including documented headers and
 cookies. It remembers the auth token and selected server across endpoints,
 deep-links each endpoint (`#get-api-orders`) for sharing and reload — the
@@ -292,6 +300,19 @@ under the document's top-level `webhooks` map:
 )]
 ```
 
+The built-in explorer lists webhooks under **Webhook events**, at the end of the
+sidebar and on the Overview page, marked with a grey **HOOK** pill in the sidebar
+and on their own page. Search matches a webhook's name and summary, and the
+sidebar group is hidden while a method filter is active. Each webhook has a deep
+link (`#webhook-order-created` for `order.created`). Its page shows the payload
+and the expected response; there is no **Try it**, and the right-hand panel
+(behind the **Example** button on narrow screens) holds a read-only example
+payload with a **Copy** button when the event has a payload. A webhook with no
+request body shows "No payload".
+
+Callbacks have no sidebar entry. They appear in a **Callbacks** block on the page
+of the operation that declares them.
+
 ## Organizing larger APIs
 
 For applications with multiple route surfaces, configure sections:
@@ -312,6 +333,10 @@ For applications with multiple route surfaces, configure sections:
 Documentator redirects `/docs` to the first section and serves split specs at
 `/docs/api/openapi.json`, `/docs/app/openapi.json`, and so on. Cached generation
 also writes section files next to the full cached spec.
+
+A webhook belongs to the section of the endpoint that declares it. One declared
+in more than one section, or on an endpoint outside every section, appears in
+every section. Callbacks stay with their operation.
 
 Within a section, groups can come from controllers, path segments, or explicit
 `#[Group]` attributes:
@@ -463,6 +488,8 @@ Key options in `config/documentator.php`:
 - `global_path_parameters` — reusable metadata for placeholders shared across many routes.
 - `ui.driver` — `documentator` (built-in explorer, default) or `scalar`.
 - `ui.auth_storage` — where the explorer keeps auth tokens: `memory` (default), `session`, or `local`.
+- `ui.theme` — the built-in explorer's default theme: `auto` (default, follows the OS), `light`, or `dark`. Set with `DOCUMENTATOR_THEME`. A config file published before this option existed needs the `theme` key (and `brand`, for branding) added to its `ui` array.
+- `ui.brand.*` — built-in explorer branding, all unset by default: `logo` and `logo_dark` (URL or root-relative path; the logo replaces the `{ }` mark in the topbar, and `logo_dark` is an optional dark-theme variant used only alongside `logo`), `favicon` (also a URL or root-relative path), `accent` (hex colour for buttons, selection and focus; invalid values are ignored) and `accent_2` (second gradient stop, used with `accent`; dropped when no button text would be readable along the whole gradient). An accent close to black fades into the dark theme and one close to white or very pale fades into the light theme; a mid-tone colour works in both.
 - `ui.assets` — Scalar bundle URL when `ui.driver = scalar` (pinned; self-host for SRI/CSP).
 - `cache` — pre-generated spec file.
 - `extensions.strategies` / `extensions.openapi_transformers` — register custom extraction strategies (resolved from the container, inserted just before attribute overrides) and transformers that receive the generated spec array and may return a modified one. See [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -10,6 +10,7 @@ use Tsitsishvili\Documentator\Attributes\Response;
 use Tsitsishvili\Documentator\Attributes\Webhook;
 use Tsitsishvili\Documentator\Documentator;
 use Tsitsishvili\Documentator\OpenApi\OpenApiCompatibilityException;
+use Tsitsishvili\Documentator\OpenApi\OpenApiSections;
 use Tsitsishvili\Documentator\Support\OpenApiDiff;
 use Tsitsishvili\Documentator\Support\OpenApiValidator;
 use Tsitsishvili\Documentator\TypeScript\TypeScriptClientGenerator;
@@ -43,6 +44,15 @@ class EventContractsController
     {
         return response()->stream(fn () => null, headers: ['Content-Type' => 'application/x-ndjson']);
     }
+}
+
+class SharedWebhookController
+{
+    #[Webhook(name: 'shared.event', type: 'array{id: int}', summary: 'Shared event')]
+    public function first(): void {}
+
+    #[Webhook(name: 'shared.event', type: 'array{id: int}', summary: 'Shared event')]
+    public function second(): void {}
 }
 
 it('emits explicit callbacks, top-level webhooks, and streaming item schemas', function () {
@@ -111,4 +121,104 @@ it('returns streaming responses as readable streams in the generated TypeScript 
         '"stream"',
         'return response.body as unknown as T;',
     );
+});
+
+it('marks each webhook with its endpoint section and splits them by section', function () {
+    config([
+        'documentator.routes.match' => ['api/*', 'app/*'],
+        'documentator.grouping.sections' => ['api' => 'API', 'app' => 'App'],
+    ]);
+    Route::get('api/events/stream', [EventContractsController::class, 'stream']);
+    Route::get('app/ping', fn () => 'pong');
+
+    $spec = app(Documentator::class)->toOpenApi();
+    $sections = app(OpenApiSections::class);
+
+    expect($spec['webhooks']['event.created']['post']['x-documentator-section'])->toBe('API')
+        ->and($sections->filter($spec, 'api')['webhooks'])->toHaveKey('event.created')
+        ->and($sections->filter($spec, 'app'))->not->toHaveKey('webhooks')
+        ->and(OpenApiValidator::validate($spec))->toBe([]);
+});
+
+it('adds no section marker to webhooks when sections are not configured', function () {
+    Route::get('api/events/stream', [EventContractsController::class, 'stream']);
+
+    expect(app(Documentator::class)->toOpenApi()['webhooks']['event.created']['post'])
+        ->not->toHaveKey('x-documentator-section');
+});
+
+it('keeps a webhook without a section marker in every section', function () {
+    config(['documentator.grouping.sections' => ['api' => 'API', 'app' => 'App']]);
+    $spec = [
+        'openapi' => '3.2.0',
+        'paths' => [],
+        'webhooks' => ['legacy.event' => ['post' => ['responses' => ['200' => ['description' => 'ok']]]]],
+    ];
+    $sections = app(OpenApiSections::class);
+
+    expect($sections->filter($spec, 'api')['webhooks'])->toHaveKey('legacy.event')
+        ->and($sections->filter($spec, 'app')['webhooks'])->toHaveKey('legacy.event');
+});
+
+it('keeps a webhook declared in two sections in both of them', function () {
+    config([
+        'documentator.routes.match' => ['api/*', 'app/*'],
+        'documentator.grouping.sections' => ['api' => 'API', 'app' => 'App'],
+    ]);
+    Route::post('api/first', [SharedWebhookController::class, 'first']);
+    Route::post('app/second', [SharedWebhookController::class, 'second']);
+
+    $spec = app(Documentator::class)->toOpenApi();
+    $sections = app(OpenApiSections::class);
+
+    expect($spec['webhooks']['shared.event']['post'])->not->toHaveKey('x-documentator-section')
+        ->and($sections->filter($spec, 'api')['webhooks'])->toHaveKey('shared.event')
+        ->and($sections->filter($spec, 'app')['webhooks'])->toHaveKey('shared.event')
+        ->and(OpenApiValidator::validate($spec))->toBe([]);
+});
+
+it('keeps the section marker when one section declares a webhook twice', function () {
+    config(['documentator.grouping.sections' => ['api' => 'API', 'app' => 'App']]);
+    Route::post('api/first', [SharedWebhookController::class, 'first']);
+    Route::post('api/second', [SharedWebhookController::class, 'second']);
+
+    $spec = app(Documentator::class)->toOpenApi();
+
+    expect($spec['webhooks']['shared.event']['post']['x-documentator-section'])->toBe('API')
+        ->and(app(OpenApiSections::class)->filter($spec, 'app'))->not->toHaveKey('webhooks');
+});
+
+it('loses the section marker when a webhook is also declared outside every section', function (string $firstPrefix, string $secondPrefix) {
+    config([
+        'documentator.routes.match' => ['api/*', 'app/*', 'internal/*'],
+        'documentator.grouping.sections' => ['api' => 'API', 'app' => 'App'],
+    ]);
+    Route::post($firstPrefix.'/first', [SharedWebhookController::class, 'first']);
+    Route::post($secondPrefix.'/second', [SharedWebhookController::class, 'second']);
+
+    $spec = app(Documentator::class)->toOpenApi();
+    $sections = app(OpenApiSections::class);
+
+    expect($spec['paths'])->toHaveKeys(['/'.$firstPrefix.'/first', '/'.$secondPrefix.'/second'])
+        ->and($spec['webhooks']['shared.event']['post'])->not->toHaveKey('x-documentator-section')
+        ->and($sections->filter($spec, 'api')['webhooks'])->toHaveKey('shared.event')
+        ->and($sections->filter($spec, 'app')['webhooks'])->toHaveKey('shared.event');
+})->with([
+    'outside first' => ['internal', 'api'],
+    'section first' => ['api', 'internal'],
+]);
+
+it('keeps a webhook path item without operations in every section', function () {
+    config(['documentator.grouping.sections' => ['api' => 'API', 'app' => 'App']]);
+    $reference = ['$ref' => '#/components/pathItems/Shared'];
+    $marked = ['post' => ['x-documentator-section' => 'API', 'responses' => ['200' => ['description' => 'ok']]]];
+    $spec = [
+        'openapi' => '3.2.0',
+        'paths' => [],
+        'webhooks' => ['ref.only' => $reference, 'marked.event' => $marked],
+    ];
+    $sections = app(OpenApiSections::class);
+
+    expect($sections->filter($spec, 'api')['webhooks'])->toBe(['ref.only' => $reference, 'marked.event' => $marked])
+        ->and($sections->filter($spec, 'app')['webhooks'])->toBe(['ref.only' => $reference]);
 });

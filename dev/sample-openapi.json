@@ -191,14 +191,16 @@
                   "coupon": { "type": ["string", "null"], "description": "Optional promo code.", "example": "SUMMER26" },
                   "items": { "type": "array", "items": { "$ref": "#/components/schemas/OrderItem" } },
                   "shipping_address": { "$ref": "#/components/schemas/Address" },
-                  "notes": { "type": "string", "maxLength": 500, "example": "Leave at front desk." }
+                  "notes": { "type": "string", "maxLength": 500, "example": "Leave at front desk." },
+                  "callback_url": { "type": "string", "format": "uri", "example": "https://shop.example/hooks/orders" }
                 }
               },
               "example": {
                 "customer_id": 1001,
                 "coupon": "SUMMER26",
                 "items": [{ "sku": "SKU-1001", "quantity": 2 }],
-                "notes": "Leave at front desk."
+                "notes": "Leave at front desk.",
+                "callback_url": "https://shop.example/hooks/orders"
               }
             }
           }
@@ -206,6 +208,33 @@
         "responses": {
           "201": { "description": "Order created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } },
           "422": { "description": "Validation failed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        },
+        "callbacks": {
+          "orderStatus": {
+            "{$request.body#/callback_url}": {
+              "post": {
+                "summary": "Order status changed",
+                "description": "Sent to the `callback_url` of the order each time its status changes.",
+                "requestBody": {
+                  "required": true,
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "required": ["order_id", "status"],
+                        "properties": {
+                          "order_id": { "type": "integer", "example": 5001 },
+                          "status": { "type": "string", "enum": ["paid", "shipped", "cancelled"], "example": "shipped" },
+                          "occurred_at": { "type": "string", "format": "date-time", "example": "2026-12-24T09:30:00Z" }
+                        }
+                      }
+                    }
+                  }
+                },
+                "responses": { "204": { "description": "Status received" } }
+              }
+            }
+          }
         }
       }
     },
@@ -643,6 +672,61 @@
         "responses": {
           "200": { "description": "Legacy report payload", "content": { "application/json": { "example": { "message": "Use /api/files/exports instead." } } } }
         }
+      }
+    }
+  },
+  "webhooks": {
+    "order.created": {
+      "post": {
+        "operationId": "webhook_order.created",
+        "summary": "Order created",
+        "description": "Fires once checkout has accepted an order.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } },
+        "responses": { "202": { "description": "Event accepted" } }
+      }
+    },
+    "payment.failed": {
+      "post": {
+        "operationId": "webhook_payment.failed",
+        "summary": "Payment failed",
+        "description": "A charge was declined. Ask the customer for another payment method.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["order_id", "reason"],
+                "properties": {
+                  "order_id": { "type": "integer", "example": 5001 },
+                  "amount": { "$ref": "#/components/schemas/Money" },
+                  "reason": { "type": "string", "example": "card_declined" }
+                }
+              },
+              "example": { "order_id": 5001, "amount": { "amount": 4999, "currency": "USD" }, "reason": "card_declined" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Webhook accepted" } }
+      }
+    },
+    "product.restocked": {
+      "post": {
+        "operationId": "webhook_product.restocked",
+        "summary": "Product restocked",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["sku", "available"],
+                "properties": { "sku": { "type": "string", "example": "SKU-1001" }, "available": { "type": "integer", "example": 120 } }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Webhook accepted" } }
       }
     }
   }

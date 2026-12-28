@@ -1,11 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme-default="{{ $theme }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title>{{ $title }}</title>
+    <script src="{{ $themeJsUrl }}"></script>
     <link rel="stylesheet" href="{{ $cssUrl }}">
+    @if ($brand->favicon)<link rel="icon" href="{{ $brand->favicon }}">@endif
+    @if (($brandCss = $brand->css()) !== '')<style>{!! $brandCss !!}</style>@endif
 </head>
 <body>
     <div id="app" data-state="loading">
@@ -23,6 +26,8 @@
             sections: @json($sections ?? []),
             currentSection: @json($currentSection ?? null),
             authStorage: @json($authStorage),
+            logo: @json($brand->logo),
+            logoDark: @json($brand->logoDark),
         };
     </script>
     <script type="module" src="{{ $jsUrl }}"></script>

@@ -7,6 +7,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-28
+
+### Added
+
+- **Light theme.** The built-in explorer has a light theme and a topbar toggle
+  that cycles Auto, Light and Dark. The reader's choice is remembered in the
+  browser and shared across sections. `ui.theme` (`DOCUMENTATOR_THEME`) sets the
+  default: `auto` (follows the operating system), `light` or `dark`.
+- **Branding.** `ui.brand.logo`, `logo_dark`, `favicon`, `accent` and `accent_2`
+  put your logo, favicon and colours on the explorer. The accent restyles primary
+  actions, selection and focus, button and accent text are kept readable, and
+  invalid colours are ignored.
+- **Overview page.** The explorer now opens on the title, version, description,
+  servers, authentication schemes and a card per endpoint group. It is also
+  reachable at `#overview` and from the top of the sidebar.
+- **Webhooks in the explorer.** The document's webhooks are listed under
+  "Webhook events" in the sidebar and on the Overview page, each with its own
+  page and deep link showing the payload and the expected response. When the
+  event has a payload, a copyable example of it is shown too; a webhook with no
+  request body shows "No payload".
+- **Callbacks in the explorer.** An operation's page lists the requests it
+  triggers in a "Callbacks" block.
+
+### Changed
+
+- **The default theme is `auto`.** Readers whose operating system is set to light
+  now see the light theme after upgrading. Set `DOCUMENTATOR_THEME=dark` to keep
+  the previous dark look. An app with a published `docs` view keeps the dark
+  theme and has no toggle until the view is re-published.
+- **Published config and views need the new entries.** If you published
+  `config/documentator.php`, add `'theme' => env('DOCUMENTATOR_THEME', 'auto')`
+  and, for branding, the `brand` array to its `ui` array; until then
+  `DOCUMENTATOR_THEME` has no effect. If you published the views, merge the new
+  `docs.blade.php` into yours, or run
+  `php artisan vendor:publish --tag=documentator-views --force`, which
+  overwrites your local edits to the published views. Without this you get no
+  light theme, toggle or branding.
+  The explorer also serves three new asset files, `theme.js`, `overview.js` and
+  `webhooks.js`, so an app that caches routes must rebuild the route cache after
+  upgrading.
+- **No endpoint selected.** The Overview page replaces "Pick an endpoint", and
+  the request panel is hidden there.
+- **Topbar.** An active method filter sits next to the endpoint count, and the
+  version pill is hidden on screens 520px wide and narrower.
+
+### Fixed
+
+- **Topbar at medium widths.** Around 1200px the topbar no longer wraps or cuts
+  off controls. A method pill that does not fit is left out of the row, and
+  comes back when it receives keyboard focus.
+- **Method filter on narrow screens.** At 820px and below an active method filter
+  could not be seen or cleared; its pill now stays in the topbar.
+- **Authorize button on narrow screens.** At 820px and below it no longer shows
+  clipped text.
+- **Webhooks in sections.** With `grouping.sections`, each section's spec now
+  carries only the webhooks declared on that section's endpoints, and webhook
+  operations gain `x-documentator-section`. Generated specs change for apps that
+  use sections with webhooks, so re-run `documentator:export` before
+  `documentator:check --against`. Apps without sections are unaffected. A webhook
+  declared in more than one section, or on an endpoint outside every section,
+  appears in every section. An app with `cache.enabled` should re-run
+  `php artisan documentator:generate`, because section cache files written before
+  the upgrade keep every webhook until then.
+
 ## [3.0.0] - 2026-12-10
 
 ### Added
@@ -581,7 +645,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (with a Scalar driver), Postman export, and the `documentator:generate`,
   `documentator:export` and `documentator:postman` commands.
 
-[Unreleased]: https://github.com/tsitsishvili/documentator/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/tsitsishvili/documentator/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/tsitsishvili/documentator/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/tsitsishvili/documentator/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/tsitsishvili/documentator/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/tsitsishvili/documentator/compare/v2.3.0...v2.4.0
