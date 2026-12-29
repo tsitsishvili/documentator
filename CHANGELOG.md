@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A Data class as `resource:`.** `#[Response]`, `#[Callback]` and `#[Webhook]`
+  given a `spatie/laravel-data` class as `resource:` documented the payload as a
+  bare `{"type": "object"}`. They now document the schema the same class gets as
+  a controller return type, and `collection: true` / `paginated: true` use it as
+  the item. A single Data response is not wrapped in `data`. Generated specs
+  change for operations that name a Data class this way.
+- **Multi-line docblocks on Data properties.** A Data property described by a
+  multi-line `/** ... */` docblock gained a last description line holding only
+  `/`. One-line docblocks were not affected. Generated specs change for those
+  properties.
+- **Model casts match what Laravel serializes.** In Resource schemas typed from
+  the wrapped model's casts, and in schemas of models returned directly: an
+  int-backed enum cast is now `integer` (was `string` with integer enum values),
+  a `decimal:N` cast is now `string`, because Eloquent sends `"50.00"` (was
+  `number`), and a `timestamp` cast is now `integer`, because Eloquent sends the
+  Unix timestamp (was a `date-time` string). **Generated specs and TypeScript
+  clients change for these fields.**
+- **Nullable `@property` on a cast field.** A model `@property` type that allows
+  null (`string|null`, `?Carbon`) was dropped when the field also had a cast;
+  the field is now nullable, as fields without a cast already were. A cast says
+  nothing about null, so a nullable column with no `@property` tag is still
+  documented as non-null: add the tag to the model, or `/** @var string|null */`
+  above the field in the Resource. Generated specs change for cast fields whose
+  `@property` type allows null.
+- **Nullable enums list `null`.** A nullable enum was emitted as
+  `"type": ["string", "null"]` with an `enum` that left `null` out. JSON Schema
+  checks `enum` on its own, so validators, `assertMatchesDocumentation()`
+  included, rejected a `null` value, and the generated TypeScript client typed
+  the field without `| null`. `null` is now one of the listed values. This covers
+  every nullable enum: Data `?Enum` properties, `nullable` with `in:` or
+  `Rule::enum` validation rules, and enum casts whose `@property` allows null.
+  **Generated specs and TypeScript clients change for these fields**;
+  `documentator:check --against` reports it as the non-breaking "enum value
+  added". The built-in explorer shows the same values as before and keeps its
+  `nullable` tag.
+
+Re-run `documentator:export` before `documentator:check --against` if any of
+these apply to your app.
+
 ## [3.1.0] - 2026-12-28
 
 ### Added

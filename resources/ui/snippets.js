@@ -418,9 +418,12 @@ export function createSnippetController(deps) {
             return ((schema.oneOf || schema.anyOf).map(function (s) { return tsType(s, depth, requireAll); }).join(' | ') || 'unknown') + nul;
         }
         if (schema.enum) {
-            return schema.enum.map(function (v) {
+            // A nullable enum lists null itself; print it once.
+            var literals = schema.enum.filter(function (v) { return v !== null; }).map(function (v) {
                 return typeof v === 'string' ? JSON.stringify(v) : String(v);
-            }).join(' | ') + nul;
+            });
+            if (literals.length < schema.enum.length) nul = ' | null';
+            return literals.length ? literals.join(' | ') + nul : 'null';
         }
         var t = typesOf(schema)[0];
         if (t === 'array') {

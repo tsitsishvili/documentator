@@ -118,6 +118,9 @@ public function store(CreateOrderData $data): OrderData
 }
 ```
 
+A Data class can also be named as `resource:` on `#[Response]`, `#[Callback]`
+and `#[Webhook]`; it documents the same schema as the return type does.
+
 ## Overriding with attributes
 
 Attributes always win over inference. Mix and match as needed:
@@ -192,6 +195,10 @@ avoid collisions between versions.
 Put `#[UsesModel(Order::class)]` on a Resource to tell the extractor which
 Eloquent model it wraps (otherwise the model is resolved by naming convention,
 configurable via `models_namespace`), so field types come from the model's casts.
+Cast types follow what Laravel serializes: a `decimal:2` cast is a string, an
+int-backed enum cast an integer. A cast does not say whether a column can be
+null; declare that with a `@property string|null $notes` tag on the model, or
+with `/** @var string|null */` above the field in the Resource.
 Use `#[SchemaName('PublicOrder')]` on a Resource or ResourceCollection when you
 want a stable `components.schemas` name instead of the class basename.
 
@@ -287,6 +294,9 @@ public function store(StoreOrderRequest $request): OrderResource
     // ...
 }
 ```
+
+Describe the payload with a `type:` string, or with `resource:` naming an API
+Resource or a `spatie/laravel-data` class. The same goes for `#[Webhook]`.
 
 Use `#[Webhook]` for provider-initiated requests independent of one API call.
 The attributed operation acts as the discovery anchor; the webhook is emitted

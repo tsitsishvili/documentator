@@ -16,6 +16,7 @@ use PhpParser\Node\Expr\Cast;
 use PhpParser\Node\Scalar;
 use PhpParser\NodeFinder;
 use ReflectionClass;
+use ReflectionEnum;
 use ReflectionFunction;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -57,14 +58,29 @@ final class ResourceSchemaExtractor
     /** @var array<string, array<string, mixed>> @property doc types of that model */
     private array $currentDocProps = [];
 
-    public function __construct(private readonly SourceAnalyzer $source) {}
+    public function __construct(
+        private readonly SourceAnalyzer $source,
+        private readonly DataObjectSchema $data = new DataObjectSchema,
+    ) {}
 
     /**
+     * A spatie/laravel-data class named where a Resource is expected (the
+     * `resource:` of an attribute) is described from its typed properties, the
+     * same schema its return type documents.
+     *
      * @return array<string, mixed> OpenAPI schema (always at least an object)
      */
     public function extract(string $resourceClass, int $depth = 0): array
     {
-        if ($depth > self::MAX_DEPTH || ! is_subclass_of($resourceClass, JsonResource::class)) {
+        if ($depth > self::MAX_DEPTH) {
+            return self::OBJECT;
+        }
+
+        if (is_subclass_of($resourceClass, DataObjectSchema::DATA_CLASS)) {
+            return $this->data->forClass($resourceClass, $depth);
+        }
+
+        if (! is_subclass_of($resourceClass, JsonResource::class)) {
             return self::OBJECT;
         }
 
@@ -133,13 +149,16 @@ final class ResourceSchemaExtractor
         $properties = $this->modelDocProps($modelClass);
 
         $previousCasts = $this->currentCasts;
+        $previousDoc = $this->currentDocProps;
         $this->currentCasts = $this->modelCasts($modelClass);
+        $this->currentDocProps = $properties;
         foreach (array_keys($this->currentCasts) as $name) {
             if (($schema = $this->castSchema($name)) !== null) {
                 $properties[$name] = $schema;
             }
         }
         $this->currentCasts = $previousCasts;
+        $this->currentDocProps = $previousDoc;
 
         $properties = $this->serializedProperties($modelClass, $properties);
 
@@ -832,9 +851,29 @@ final class ResourceSchemaExtractor
     }
 
     /**
+     * The schema a model cast implies, with the nullability its `@property` tag
+     * declares: a cast says how a value is serialized, never whether the column
+     * may hold null.
+     *
      * @return array<string, mixed>|null
      */
     private function castSchema(string $name): ?array
+    {
+        $schema = $this->castType($name);
+
+        if ($schema !== null && ($this->currentDocProps[$name]['nullable'] ?? false) === true) {
+            $schema['nullable'] = true;
+        }
+
+        return $schema;
+    }
+
+    /**
+     * The JSON type Laravel serializes a cast attribute as.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function castType(string $name): ?array
     {
         $cast = $this->currentCasts[$name] ?? null;
 
@@ -845,19 +884,22 @@ final class ResourceSchemaExtractor
         $base = strtolower(explode(':', $cast)[0]);
 
         if (enum_exists($cast)) {
-            return ['type' => 'string', 'enum' => array_map(
-                fn ($case) => $case->value ?? $case->name,
-                $cast::cases(),
-            )];
+            // A backed enum is sent as its backing value, so an int-backed one is an integer.
+            return [
+                'type' => (string) (new ReflectionEnum($cast))->getBackingType() === 'int' ? 'integer' : 'string',
+                'enum' => array_map(fn ($case) => $case->value ?? $case->name, $cast::cases()),
+            ];
         }
 
         return match ($base) {
-            'int', 'integer' => ['type' => 'integer'],
-            'real', 'float', 'double', 'decimal' => ['type' => 'number'],
+            'int', 'integer', 'timestamp' => ['type' => 'integer'],
+            'real', 'float', 'double' => ['type' => 'number'],
+            // Eloquent keeps a decimal exact by handing it out as a string ("50.00").
+            'decimal' => ['type' => 'string'],
             'bool', 'boolean' => ['type' => 'boolean'],
             'array', 'json', 'collection', 'encrypted:array', 'encrypted:json' => ['type' => 'array'],
             'object' => ['type' => 'object'],
-            'date', 'datetime', 'immutable_date', 'immutable_datetime', 'timestamp' => ['type' => 'string', 'format' => 'date-time'],
+            'date', 'datetime', 'immutable_date', 'immutable_datetime' => ['type' => 'string', 'format' => 'date-time'],
             default => null,
         };
     }

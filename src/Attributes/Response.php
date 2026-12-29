@@ -8,7 +8,8 @@ use Attribute;
 
 /**
  * Documents a possible response. Provide either a `resource` class (an API
- * Resource whose shape will be described) or an inline `example` payload. Set
+ * Resource or spatie/laravel-data class whose shape will be described) or an
+ * inline `example` payload. Set
  * `collection` to wrap the resource in a `{ data: [...] }` envelope, or
  * `paginated` for the full `{ data, links, meta }` paginator shape. Set
  * `paginationLinks: false` when a custom collection drops Laravel's link blocks.

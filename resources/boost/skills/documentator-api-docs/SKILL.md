@@ -162,6 +162,11 @@ an explicit content type inference cannot determine.
 - Preserve distinct same-status branches with `oneOf` when their shapes differ.
 - Mark unconditional Resource fields required and conditional `when*`/
   `mergeWhen` fields optional.
+- Type Resource fields from the wrapped model's casts as Laravel serializes
+  them. A cast carries no nullability: declare a nullable column with
+  `@property T|null` on the model or `/** @var T|null */` above the field.
+- Name an API Resource or Spatie Data class as `resource:` on `#[Response]`,
+  `#[Callback]`, or `#[Webhook]` to reuse its schema.
 - Expect `POST → 201`, `DELETE → 204`, otherwise `200`, unless an explicit
   response/status overrides the convention.
 - Describe sequential NDJSON, JSON Lines, or SSE responses explicitly with
