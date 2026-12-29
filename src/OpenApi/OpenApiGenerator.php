@@ -603,7 +603,8 @@ final class OpenApiGenerator
     /**
      * OpenAPI 3.1+ is JSON Schema-based, so `type: ["string", "null"]` is the
      * native nullable representation. Extractors keep the simpler internal
-     * `nullable` flag; the public document is normalized here.
+     * `nullable` flag; the public document is normalized here, and a nullable
+     * enum gains null as a listed value.
      *
      * @param  array<string, mixed>  $schema
      * @return array<string, mixed>
@@ -641,6 +642,12 @@ final class OpenApiGenerator
                 $schema['type'] = $types;
             } elseif (! isset($schema['oneOf'], $schema['anyOf'], $schema['allOf'])) {
                 $schema['type'] = ['null'];
+            }
+
+            // `enum` is checked on its own, whatever `type` allows, so null
+            // has to be one of the listed values too.
+            if (is_array($schema['enum'] ?? null) && ! in_array(null, $schema['enum'], true)) {
+                $schema['enum'][] = null;
             }
         }
 

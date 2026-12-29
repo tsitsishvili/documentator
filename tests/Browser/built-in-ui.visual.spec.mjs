@@ -169,6 +169,46 @@ function querySpec() {
   };
 }
 
+function nullableEnumSpec() {
+  const state = { type: ['string', 'null'], enum: ['draft', 'live', null] };
+
+  return {
+    openapi: '3.2.0',
+    info: { title: 'Ticket API', version: '1.0.0' },
+    servers: [{ url: 'http://documentator.test' }],
+    paths: {
+      '/api/tickets': {
+        post: {
+          operationId: 'storeTicket',
+          tags: ['Tickets'],
+          summary: 'Store ticket',
+          parameters: [
+            { name: 'level', in: 'query', schema: { type: ['integer', 'null'], enum: [1, 2, null] } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: { type: 'object', required: ['state'], properties: { state } },
+              },
+            },
+          },
+          responses: {
+            201: {
+              description: 'Created',
+              content: {
+                'application/json': {
+                  schema: { type: 'object', required: ['state'], properties: { state } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
 async function mount(page, openapi = spec(), options = {}) {
   const {
     url = appUrl,
@@ -353,6 +393,34 @@ test('QUERY operations render, generate valid snippets, and send request content
 
   await expect.poll(() => request?.method()).toBe('QUERY');
   expect(request.postDataJSON()).toEqual({ term: 'laravel' });
+});
+
+test('a nullable enum lists its values once and leaves null to the nullable tag', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  let request = null;
+
+  await page.route('http://documentator.test/api/tickets*', route => {
+    request = route.request();
+    return route.fulfill({ status: 201, contentType: 'application/json', body: '{"state":null}' });
+  });
+
+  await mount(page, nullableEnumSpec());
+  await page.locator('.nav-item').first().click();
+
+  // One chip per real value: the query parameter, the body field, then the response field.
+  await expect(page.locator('.row__enum code')).toHaveText(['1', '2', 'draft', 'live', 'draft', 'live']);
+  await expect(page.locator('.row__type').filter({ hasText: 'nullable' })).toHaveCount(3);
+
+  const select = page.locator('[data-kind="body-field"][data-name="state"]');
+  await expect(select.locator('option')).toHaveText(['—', 'draft', 'live']);
+  await expect(select).toHaveValue('draft');
+
+  await page.locator('[data-lang="typescript"]').click();
+  await expect(page.locator('#snippetCode')).toContainText('state: "draft" | "live" | null;');
+  await expect(page.locator('#snippetCode')).not.toContainText('null | null');
+
+  await page.locator('#send').click();
+  await expect.poll(() => request?.postDataJSON()).toEqual({ state: 'draft' });
 });
 
 test('live response rendering keeps arbitrary API content inert', async ({ page }) => {

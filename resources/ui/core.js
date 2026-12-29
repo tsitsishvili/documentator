@@ -109,6 +109,11 @@ export function start(deps) {
         return Array.isArray(schema.type) && schema.type.indexOf('null') !== -1;
     }
 
+    /* The values a reader can pick: a nullable enum also lists null, which the type label and the nullable tag already say. */
+    function enumValues(schema) {
+        return (schema && schema.enum || []).filter(function (v) { return v !== null; });
+    }
+
     /* A human label covering every shape OpenAPI can describe. */
     function schemaType(schema) {
         schema = resolveSchema(schema);
@@ -364,7 +369,7 @@ export function start(deps) {
         schema = resolveSchema(schema);
         if (!schema || depth > 6) return null;
         if (schema.example !== undefined) return schema.example;
-        if (schema.enum && schema.enum.length) return schema.enum[0];
+        if (enumValues(schema).length) return enumValues(schema)[0];
         if (schema.oneOf || schema.anyOf) return sample((schema.oneOf || schema.anyOf)[0], depth);
         var type = typesOf(schema)[0] || (schema.properties ? 'object' : null);
         switch (type) {
@@ -1322,7 +1327,7 @@ export function start(deps) {
 
             var desc = prop.description ? '<div class="row__desc">' + inline(prop.description) + '</div>' : '';
             var enumList = prop.enum
-                ? '<div class="row__enum">' + prop.enum.map(function (v) { return '<code>' + esc(v) + '</code>'; }).join(' ') + '</div>'
+                ? '<div class="row__enum">' + enumValues(prop).map(function (v) { return '<code>' + esc(v) + '</code>'; }).join(' ') + '</div>'
                 : '';
 
             var propItems = prop.items ? resolveSchema(prop.items) : null;
@@ -1385,7 +1390,7 @@ export function start(deps) {
                 var loc = '<b>' + esc(schemaType(p.schema)) + '</b> · ' + esc(p.in) + (meta.length ? ' · ' + meta.join(' · ') : '');
                 var desc = p.description ? '<div class="row__desc">' + inline(p.description) + '</div>' : '';
                 var enumList = (p.schema && p.schema.enum)
-                    ? '<div class="row__enum">' + p.schema.enum.map(function (v) { return '<code>' + esc(v) + '</code>'; }).join(' ') + '</div>'
+                    ? '<div class="row__enum">' + enumValues(p.schema).map(function (v) { return '<code>' + esc(v) + '</code>'; }).join(' ') + '</div>'
                     : '';
                 return '<div class="row"><div class="row__name">' + esc(p.name) + req + '</div>' +
                     '<div class="row__type">' + loc + '</div>' + desc + enumList + '</div>';
@@ -1628,9 +1633,9 @@ export function start(deps) {
         var control;
 
         if (schema.enum) {
-            var hasValue = schema.enum.map(String).indexOf(value) !== -1;
+            var hasValue = enumValues(schema).map(String).indexOf(value) !== -1;
             var opts = (hasValue || !value ? [] : ['<option value="' + esc(value) + '" selected>' + esc(value) + '</option>'])
-                .concat(schema.enum.map(function (v) {
+                .concat(enumValues(schema).map(function (v) {
                     var val = String(v);
                     return '<option value="' + esc(val) + '"' + (val === value ? ' selected' : '') + '>' + esc(val) + '</option>';
                 }));
@@ -1656,7 +1661,7 @@ export function start(deps) {
             control = '<input class="input input--file" type="file" ' + attrs + ' data-ftype="file"' + multiple + '>';
         } else if (schema.enum) {
             var enumValue = inputSample(schema, required);
-            var opts = ['<option value="">—</option>'].concat(schema.enum.map(function (v) {
+            var opts = ['<option value="">—</option>'].concat(enumValues(schema).map(function (v) {
                 return '<option value="' + esc(v) + '"' + (String(v) === enumValue ? ' selected' : '') + '>' + esc(v) + '</option>';
             }));
             control = '<select class="select" ' + attrs + ' data-ftype="enum">' + opts.join('') + '</select>';

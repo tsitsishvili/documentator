@@ -291,11 +291,14 @@ final class DataObjectSchema
             return null;
         }
 
-        $lines = preg_split('/\R/', $doc) ?: [];
+        // The closing delimiter comes off the whole comment first: on a line of
+        // its own its asterisk reads as the line's gutter, which would leave
+        // the slash behind as text.
+        $body = preg_replace('/\*+\/$/', '', trim($doc)) ?? '';
         $description = [];
 
-        foreach ($lines as $line) {
-            $line = trim(preg_replace('/^\s*\/?\**\s?|\*\/$/', '', $line) ?? '');
+        foreach (preg_split('/\R/', $body) ?: [] as $line) {
+            $line = trim(preg_replace('/^\s*(?:\/\*+|\*+)\s?/', '', $line) ?? '');
 
             if ($line === '' || str_starts_with($line, '@')) {
                 continue;
